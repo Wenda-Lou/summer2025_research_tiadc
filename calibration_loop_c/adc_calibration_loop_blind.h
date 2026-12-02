@@ -114,8 +114,10 @@ static int blind_estimate(adc_cal_loop_t *loop, const double *a, const double *b
         const double w = sqrt(aa * bb);
         const double omega = 6.2831853071795864769 * k / n;
         /* B samples later -> positive phase of B * conjugate(A). */
-        const double phase = atan2(bi[k]*ar[k] - br[k]*ai[k],
-                                   br[k]*ar[k] + bi[k]*ai[k]);
+        double phase = atan2(bi[k]*ar[k] - br[k]*ai[k],
+                             br[k]*ar[k] + bi[k]*ai[k]);
+        if (loop->opt.interleaved)
+            phase = remainder(phase - 0.5 * omega, 2.0 * LOOP_PI);
         if (w < peak * 0.01) continue;
         bins++; sw += w; sw2 += w*w; xx += w*omega*omega;
         xy += w*omega*phase; pa += aa; pb += bb;
@@ -135,9 +137,12 @@ static int blind_estimate(adc_cal_loop_t *loop, const double *a, const double *b
         const double w = sqrt((ar[k]*ar[k] + ai[k]*ai[k]) *
                               (br[k]*br[k] + bi[k]*bi[k]));
         if (w < peak * 0.01) continue;
-        const double phase = atan2(bi[k]*ar[k] - br[k]*ai[k],
-                                   br[k]*ar[k] + bi[k]*ai[k]);
-        const double e = phase - 6.2831853071795864769*k/n*delay;
+        const double omega = 2.0 * LOOP_PI * k / n;
+        double phase = atan2(bi[k]*ar[k] - br[k]*ai[k],
+                             br[k]*ar[k] + bi[k]*ai[k]);
+        if (loop->opt.interleaved)
+            phase = remainder(phase - 0.5 * omega, 2.0 * LOOP_PI);
+        const double e = phase - omega * delay;
         error += w*e*e;
     }
     /* Fail closed on incompatible spectra, poor excitation, or excess noise.

@@ -1,5 +1,51 @@
 # thesis_v3_loop_appl
 
+## Hardware time-interleaved joint test
+
+Use only shared broadband dither below the 650 MHz single-channel Nyquist
+limit. For the first experiment, load a 500 MHz low-pass copy of the p130
+dither-only vector at the usual 2.6 GS/s DAC rate. The filter and the waveform
+parameters are not estimator inputs. Keep the tone source off throughout.
+
+Load the new ELF, complete the normal clock/link bring-up and enter:
+
+```text
+adc -c
+adc -cal skew step 0
+adc -cal loop test ti on
+```
+
+Check for `LOOP-TEST-TI-SHIFT` near `shift_cps=38462`,
+`interleaved=1 phase_fault=0`, and `LOOP-TEST-END result=OK`.
+The code is held fixed through the paired measurements. The coarse admission
+window is ±0.15 ADC samples and does not score final skew precision.
+If the write or its capture/phase verification fails, restart via Vitis and
+inspect the diagnostics. The firmware latches the phase fault and does not
+issue recovery writes.
+
+Disconnect the terminal from COM5. This command builds a new TI baseline,
+injects one combined mismatch and updates all three axes during TRAIN:
+
+```powershell
+python tools/board_loop/board_axis_test.py suite --uart COM5 --joint --require-ti --offset-points=16 --gain-points=14 --skew-mode relative --skew-points=2 --train 600 --hold 400 --execute
+```
+
+The reported skew is the residual around the 384.6 ps spacing. Read each
+axis's separate verdict from the common frozen HOLD. The downloaded A/B
+snapshot has `interleaved=1`. For a tone + dither output test, add a tone
+below 650 MHz after verifying the TI clock mode. The firmware marked
+`ti_output_cancel=1` applies the learned canceller only to the separate
+frozen output snapshot. A successful result reports `cancelled/validated`.
+Use `--require-ti-cancel` in place of `--require-ti` for tone + dither
+verification. It requires the ELF capability before setup and reports
+the downloaded snapshot verdict separately from the calibration HOLD.
+Dither-only and other unsupported captures pass through with an explicit
+non-cancelled status. The nominal output order is A0, B0, A1, B1 at 2.6 GS/s.
+Returning to parallel mode requires
+`adc -cal loop test ti off` and a fresh baseline. TI mode is opt-in. The
+first board corner passed all three frozen HOLD checks with 400/400 frames.
+See `docs/AGENTS_HISTORY.md` for the measured residuals and test scope.
+
 2026-11-17 output stage: a completed closed `adc -cal loop N` now acquires one
 fresh frame, applies the final frozen gain/offset coefficients, and learns and
 subtracts the dither directly from that frame. No reference, waveform geometry,

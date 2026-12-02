@@ -288,6 +288,8 @@ int adc_cal_loop_make_output(adc_cal_loop_t *loop, const uint8_t *raw, size_t n_
     }
     state_apply(&loop->state, loop->ch_a, loop->ch_b, loop->cal_a, loop->cal_b,
                 (int)prep.n_samples);
+    /* The output canceller learns separate tone phases and pulse profiles on
+     * the two sample grids. TI samples retain their original time indices. */
     return adc_cal_loop_cancel_dither(loop, loop->cal_a, loop->cal_b, prep.n_samples);
 }
 

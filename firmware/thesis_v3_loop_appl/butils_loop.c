@@ -23,6 +23,8 @@ static adc_cal_loop_t g_board_loop;                  /* large work buffers: .bss
 static uint8_t g_board_loop_frame[DMA_CMD_BUF_SIZE + 1U];
 static bool g_board_loop_valid;                     /* g_board_loop holds a finished run */
 static bool g_board_loop_closed;                    /* that run was allowed to move skew */
+static bool g_board_loop_interleaved;
+static bool g_board_loop_phase_fault;
 static unsigned g_board_loop_wave = 3U;             /* legacy log ID only; no waveform selection */
 static unsigned g_board_loop_run_wave;              /* row the last run used */
 static XTime g_board_loop_t_capture_end;
@@ -232,6 +234,10 @@ static void board_loop_run(unsigned n_qualified, bool closed, bool streaming)
     unsigned got;
     int code = -1;
 
+    if (g_board_loop_interleaved || g_board_loop_phase_fault) {
+        ERR("TI or phase fault: use loop test status and the TI joint test commands.");
+        return;
+    }
     loop_waveform_config(g_board_loop_wave, &cfg);
     adc_cal_loop_default_options(&opt);
     loop_waveform_options(g_board_loop_wave, &opt);

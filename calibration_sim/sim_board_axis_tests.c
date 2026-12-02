@@ -17,7 +17,9 @@ static uint8_t g_board_loop_frame[4096];
 static bool g_board_loop_valid, g_quiet_calibration_capture;
 static unsigned g_board_loop_run_wave, g_board_loop_wave;
 static int spi_inst;
-static uint8_t bt_index = 3U, bt_regs[2][3];
+static uint8_t bt_index = 3U, bt_regs[2][6];
+static bool g_board_loop_interleaved, g_board_loop_phase_fault;
+static bool bt_phase_ignored;
 static int bt_code = 24, bt_moves, bt_writes, bt_ack_fail, bt_reg_fail, bt_capture_fail;
 static double bt_hold_offset_bias, bt_hold_offset_slope;
 static unsigned bt_hold_frames;
@@ -64,7 +66,17 @@ static void board_loop_print_row(const adc_cal_loop_row_t *row)
     }
     xil_printf("LOOP st=%d\n", (int)row->rejected);
 }
-static int bt_reg_slot(uint16_t reg) { return reg == 0x1910U ? 0 : reg == 0x0701U ? 1 : 2; }
+static int bt_reg_slot(uint16_t reg)
+{
+    switch (reg) {
+    case 0x1910U: return 0;
+    case 0x0701U: return 1;
+    case 0x073BU: return 2;
+    case 0x0108U: return 3;
+    case 0x0109U: return 4;
+    default: return 5; /* 0x010A clock autophase */
+    }
+}
 static void ad9695_read_register(int *spi, uint16_t reg, uint8_t *v)
 {
     (void)spi;
@@ -175,7 +187,30 @@ static int bt_step(adc_cal_loop_t *loop, const uint8_t *raw, size_t n, adc_cal_l
 #define BUTILS_LOOP_FRAGMENT 1
 #define adc_cal_loop_step bt_step
 #define adc_cal_loop_make_output bt_make_output
+static void jesdlink_reset(void) {}
+static int bt_prepare_phase(adc_cal_loop_t *loop, const uint8_t *raw, size_t bytes,
+                            adc_cal_loop_prep_t *prep)
+{
+    (void)loop; (void)raw; (void)bytes;
+    prep->n_samples = 2;
+    prep->align_margin = 100.0;
+    return 0;
+}
+static int bt_estimate_phase(adc_cal_loop_t *loop, const double *a, const double *b,
+                             size_t count, int n0, double prior, double polarity,
+                             int pin, adc_cal_loop_block_estimate_t *est)
+{
+    (void)a; (void)b; (void)count; (void)n0; (void)prior; (void)polarity; (void)pin;
+    const double actual = !bt_phase_ignored && bt_regs[1][4] == 1U ? 0.5 : 0.0;
+    est->skew_mismatch_samples = actual - (loop->opt.interleaved ? 0.5 : 0.0);
+    est->skew_used_ps = est->skew_mismatch_samples * 1e12 / adc_cal_loop_fs_adc(&loop->cfg);
+    return 0;
+}
+#define adc_cal_loop_prepare_capture bt_prepare_phase
+#define adc_cal_loop_estimate_block bt_estimate_phase
 #include "../firmware/thesis_v3_loop_appl/butils_loop_test.c"
+#undef adc_cal_loop_prepare_capture
+#undef adc_cal_loop_estimate_block
 #undef adc_cal_loop_make_output
 #undef adc_cal_loop_step
 #undef BUTILS_LOOP_FRAGMENT
@@ -600,4 +635,26 @@ void sim_board_axis_tests_run(sim_assert_context_t *ctx, FILE *summary)
     SIM_ASSERT_TRUE(ctx, strstr(bt_output, "LOOP-TEST-PHASE phase=baseline_hold") == NULL);
     fprintf(summary, "\n== production C spectral rejection fixture ==\n%s", bt_output);
     bt_spectrum_reject = false;
+    SIM_ASSERT_TRUE(ctx, bt_command("ti on"));
+    SIM_ASSERT_TRUE(ctx, g_board_loop_interleaved);
+    SIM_ASSERT_EQ_INT(ctx, bt_regs[0][4], 0U);
+    SIM_ASSERT_EQ_INT(ctx, bt_regs[1][4], 1U);
+    SIM_ASSERT_TRUE(ctx, !g_loop_test_baseline_valid);
+    SIM_ASSERT_TRUE(ctx, strstr(bt_output, "shift_cps=38462") != NULL);
+    SIM_ASSERT_TRUE(ctx, bt_command("baseline 40 10"));
+    SIM_ASSERT_TRUE(ctx, g_board_loop.opt.interleaved);
+    SIM_ASSERT_TRUE(ctx, bt_command("run all 4 40 10"));
+    SIM_ASSERT_TRUE(ctx, strstr(bt_output, "phase=train axes=7") != NULL);
+    SIM_ASSERT_TRUE(ctx, strstr(bt_output, "phase=hold axes=0") != NULL);
+    SIM_ASSERT_TRUE(ctx, bt_command("ti off"));
+    SIM_ASSERT_TRUE(ctx, !g_board_loop_interleaved);
+    SIM_ASSERT_EQ_INT(ctx, bt_regs[1][4], 0U);
+    bt_phase_ignored = true;
+    SIM_ASSERT_TRUE(ctx, !bt_command("ti on"));
+    SIM_ASSERT_TRUE(ctx, g_board_loop_phase_fault && g_loop_test_fault);
+    const int fault_writes = bt_writes;
+    SIM_ASSERT_TRUE(ctx, !bt_command("ti off"));
+    SIM_ASSERT_EQ_INT(ctx, bt_writes, fault_writes);
+    bt_phase_ignored = false;
+    g_board_loop_interleaved = g_board_loop_phase_fault = false;
 }

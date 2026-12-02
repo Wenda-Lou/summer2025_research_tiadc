@@ -224,6 +224,7 @@ typedef struct {
     int require_tone;           /* refuse a fallback when grading tone gain */
     int tone_free;              /* dither_mag / dither_phase; no tone fallback */
     int reference_free;         /* A/B relative spectrum; only ADC sample rate is required */
+    int interleaved;            /* B nominally half an ADC period later; estimators report residual */
     double max_spectral_phase_rms; /* radians; default .15; experimental acquisition up to .75 */
 } adc_cal_loop_options_t;
 

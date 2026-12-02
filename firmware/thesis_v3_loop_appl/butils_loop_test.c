@@ -6,6 +6,9 @@
 #define LOOP_TEST_INDEX 0x0008U
 #define LOOP_TEST_DC1 0x0701U
 #define LOOP_TEST_DC2 0x073BU
+#define LOOP_TEST_CLK_DIV 0x0108U
+#define LOOP_TEST_CLK_PHASE 0x0109U
+#define LOOP_TEST_CLK_AUTO_PHASE 0x010AU
 
 typedef struct {
     unsigned n;
@@ -150,6 +153,7 @@ static void loop_test_configure(adc_cal_loop_options_t *opt,
     opt->reject_clipping = 1;
     opt->require_tone = 1;
     loop_waveform_options(g_board_loop_wave, opt);
+    opt->interleaved = g_board_loop_interleaved;
     /* Explicit experiment gates apply to whichever observable was selected. */
     opt->max_skew_samples = (double)g_loop_test_skew_milli / 1000.0;
     opt->input_offset[0] = g_loop_test_offset[0];
@@ -188,6 +192,92 @@ static int loop_test_init(const adc_cal_loop_state_t *state)
     return 0;
 }
 
+/* Estimate the physical relative delay with frozen coefficients and clock.
+ * The TI estimator reports residual; add the nominal half-period for this
+ * paired hardware check only. No candidate may trigger a skew write. */
+static int loop_test_measure_phase(double *delay)
+{
+    enum { frames = 16, min_accepted = 12 };
+    loop_test_stat_t samples = {0};
+    if (loop_test_init(NULL) != 0) return -1;
+    const double nominal = g_board_loop_interleaved ? 0.5 : 0.0;
+    for (int i = 0; i < frames; ++i) {
+        adc_cal_loop_prep_t prep;
+        adc_cal_loop_block_estimate_t est;
+        const long got = board_loop_capture(NULL, g_board_loop_frame, sizeof(g_board_loop_frame));
+        if (got <= 0) return -1;
+        if (adc_cal_loop_prepare_capture(&g_board_loop, g_board_loop_frame, (size_t)got, &prep) != 0 ||
+            prep.align_margin < g_board_loop.opt.min_align_margin)
+            continue;
+        bool clipped = false;
+        for (size_t j = 0; j < prep.n_samples; ++j)
+            if (fabs(g_board_loop.ch_a[j]) >= 8191.0 || fabs(g_board_loop.ch_b[j]) >= 8191.0)
+                clipped = true;
+        if (clipped) return -1;
+        if (adc_cal_loop_estimate_block(&g_board_loop, g_board_loop.ch_a, g_board_loop.ch_b,
+                prep.n_samples, -1, 0.0, 1.0, 0, &est) == 0 &&
+            fabs(est.skew_mismatch_samples) <= 0.5 &&
+            board_loop_isfinite(est.skew_used_ps))
+            loop_test_add(&samples, est.skew_mismatch_samples + nominal);
+    }
+    *delay = samples.mean;
+    xil_printf("LOOP-TEST-TI-MEASURE interleaved=%u accepted=%u budget=%u",
+               (unsigned)g_board_loop_interleaved, samples.n, (unsigned)frames);
+    board_loop_put("delay_milli", samples.n ? samples.mean : NAN, 1000.0);
+    board_loop_put("sd_milli", loop_test_sd(&samples), 1000.0);
+    xil_printf("\r\n");
+    return samples.n >= min_accepted && loop_test_sd(&samples) < 0.05 ? 0 : -1;
+}
+
+static int loop_test_phase_mode(bool enable)
+{
+    int code, after_code;
+    uint8_t divider, automatic, phase_a, phase_b;
+    double before, after;
+    const uint8_t old_phase = g_board_loop_interleaved ? 1U : 0U;
+    const uint8_t new_phase = enable ? 1U : 0U;
+    if (adc_skew_actuator_read_value(&code) != 0 || code < 0 ||
+        loop_test_reg(0U, LOOP_TEST_CLK_DIV, &divider, false) != 0 ||
+        loop_test_reg(0U, LOOP_TEST_CLK_AUTO_PHASE, &automatic, false) != 0 ||
+        loop_test_reg(0U, LOOP_TEST_CLK_PHASE, &phase_a, false) != 0 ||
+        loop_test_reg(1U, LOOP_TEST_CLK_PHASE, &phase_b, false) != 0 ||
+        (divider & 7U) != 0U || (automatic & 0x80U) != 0U ||
+        phase_a != 0U || phase_b != old_phase) {
+        xil_printf("LOOP-TEST-ERROR ti-clock-state; expected divide-by-1, manual phase and a known fine code.\r\n");
+        return -1;
+    }
+    if (enable == g_board_loop_interleaved) return 0;
+
+    /* Do not write the clock unless the before capture is interpretable. */
+    if (loop_test_measure_phase(&before) != 0) {
+        xil_printf("LOOP-TEST-ERROR ti-before-capture; check the shared band-limited dither.\r\n");
+        return -1;
+    }
+    g_loop_test_baseline_valid = false;
+    g_loop_test_snapshot_valid = false;
+    phase_b = new_phase;
+    if (loop_test_reg(1U, LOOP_TEST_CLK_PHASE, &phase_b, true) != 0) goto fault;
+    jesdlink_reset();
+    if (board_loop_capture(NULL, g_board_loop_frame, sizeof(g_board_loop_frame)) <= 0 ||
+        adc_skew_actuator_read_value(&after_code) != 0 || after_code != code ||
+        loop_test_reg(0U, LOOP_TEST_CLK_PHASE, &phase_a, false) != 0 || phase_a != 0U ||
+        loop_test_reg(1U, LOOP_TEST_CLK_PHASE, &phase_b, false) != 0 || phase_b != new_phase)
+        goto fault;
+    g_board_loop_interleaved = enable;
+    if (loop_test_measure_phase(&after) != 0) goto fault;
+    const double shift = after - before;
+    xil_printf("LOOP-TEST-TI-SHIFT code=%d", code);
+    board_loop_put("shift_cps", shift * 1e12 / adc_cal_loop_fs_adc(&g_board_loop.cfg), 100.0);
+    xil_printf("\r\n");
+    if (fabs(shift - (enable ? 0.5 : -0.5)) > 0.15) goto fault;
+    return 0;
+fault:
+    g_board_loop_phase_fault = true;
+    g_loop_test_fault = true;
+    xil_printf("LOOP-TEST-ERROR ti-switch-unverified; restart firmware and repeat bring-up.\r\n");
+    return -1;
+}
+
 /* A fixed ATTEMPT budget, including rejects. TRAIN and HOLD share state; HOLD
  * disables all feedback and uses fresh captures, never training residuals. */
 static int loop_test_phase(const char *name, unsigned axes, unsigned frames,
@@ -213,9 +303,10 @@ static int loop_test_phase(const char *name, unsigned axes, unsigned frames,
     g_board_loop.opt.close_skew_loop = (axes & ADC_CAL_LOOP_AXIS_SKEW) != 0U;
     g_board_loop.skew_frame_count = 0;
     g_quiet_calibration_capture = true;
-    xil_printf("LOOP-TEST-PHASE phase=%s axes=%u budget=%u code=%d phase_limit_mrad=%ld\r\n",
+    xil_printf("LOOP-TEST-PHASE phase=%s axes=%u budget=%u code=%d phase_limit_mrad=%ld interleaved=%u\r\n",
                name, axes, frames, g_board_loop.act.code,
-               (long)lround(g_board_loop.opt.max_spectral_phase_rms * 1000.0));
+               (long)lround(g_board_loop.opt.max_spectral_phase_rms * 1000.0),
+               (unsigned)g_board_loop_interleaved);
     for (unsigned i = 0U; i < frames; ++i) {
         adc_cal_loop_row_t row;
         const adc_cal_loop_state_t before = g_board_loop.state;
@@ -374,6 +465,8 @@ static void loop_test_status(void)
                g_loop_test_baseline_valid ? g_loop_test_code : -1, (unsigned)g_loop_test_fault);
     xil_printf("LOOP-TEST-CURRENT wave=%u waveform=%s code=%d\r\n",
                g_board_loop_wave, "reference_free_dither", current_code);
+    xil_printf("LOOP-TEST-TI supported=1 interleaved=%u phase_fault=%u nominal_half_cps=38462 ti_output_cancel=1\r\n",
+               (unsigned)g_board_loop_interleaved, (unsigned)g_board_loop_phase_fault);
     xil_printf("LOOP-TEST-CONFIG gain_ppm=%ld skew_milli=%ld deadband_cps=%ld step_cps=%ld batch=%ld",
                g_loop_test_gain_ppm, g_loop_test_skew_milli, g_loop_test_deadband_cps,
                g_loop_test_step_cps, g_loop_test_batch);
@@ -527,6 +620,7 @@ static void loop_test_help(void)
     xil_printf("LOOP-TEST-HELP (reference-free dither-only; no waveform selection)\r\n");
     xil_printf("  adc -cal loop test baseline TRAIN HOLD   Calibrate all; save state, code and registers.\r\n");
     xil_printf("  adc -cal loop test run offset|gain|skew|all PRE TRAIN HOLD\r\n");
+    xil_printf("  adc -cal loop test ti on|off  Verified B half-cycle clock shift. Band-limited dither only.\r\n");
     xil_printf("      all: joint run; offset, IFC and park may all be injected (one channel).\r\n");
     xil_printf("      Manual mismatch first; run ends with a separate frozen signal snapshot (loop output).\r\n");
     xil_printf("  adc -cal loop test offset A|B CODES     SOFTWARE post-ADC offset, -4096..4096.\r\n");
@@ -567,6 +661,10 @@ static void board_loop_test_command(void)
         rc = 0;
     } else if (g_loop_test_fault) {
         xil_printf("LOOP-TEST-ERROR recovery-required; restart firmware and repeat bring-up.\r\n");
+    } else if (n == 2U && strcmp(args[0], "ti") == 0 &&
+               (strcmp(args[1], "on") == 0 || strcmp(args[1], "off") == 0)) {
+        rc = loop_test_phase_mode(strcmp(args[1], "on") == 0);
+        loop_test_status();
 
     } else if (n == 2U && strcmp(args[0], "quality") == 0 &&
                loop_test_number(args[1], 150L, 750L, &a) == 0) {

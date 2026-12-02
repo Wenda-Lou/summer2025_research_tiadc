@@ -4,6 +4,66 @@ Full pre-compaction AGENTS.md, kept verbatim: dated status notes, bench
 measurements and the long architecture rationale. The current, short agent
 guide is the root AGENTS.md. Add new dated notes here, not there.
 
+2026-12-02 stale TI firmware on follow-up runs 141427 and 141658. Both console
+logs and a fresh COM5 status check lack `ti_output_cancel=1`; both logs show
+the old hard-coded `reason=ti-dither-only`. The latest same-frame replay
+detects 199.375 MHz and passes cancellation at 22.556/22.456 dB. The TI suite
+now offers `--require-ti-cancel`: it checks capability before hardware setup
+and grades the validated downloaded TI output separately from the HOLD result.
+The workspace ELF with the capability marker has a named
+`thesis_v3_loop_appl_ti_cancel.elf` copy for explicit Vitis selection.
+On-board confirmation with that image is pending.
+
+2026-12-02 TI tone + dither output. The initial TI implementation bypassed
+output cancellation. Board snapshots 140509 and 140727 from
+`axis_suite_20261202_*` reported `ti-dither-only` even with a visible tone.
+Production-C replay on the latter returned `cancelled/validated` at
+26.75/27.09 dB A/B pulse-region attenuation. Its estimated main-tone amplitude
+changed by less than 0.02% on either channel. Replay of dither-only snapshot
+135654 passed through as `no-tone`.
+TI now calls the same canceller on the separate frozen output frame. It fits
+each lane's tone phase and pulse shape independently and preserves the TI
+time indices. Calibration feedback and HOLD remain dither-only. Board test
+status reports `ti_output_cancel=1` in the new ELF. The revised output path
+still needs a fresh board confirmation.
+
+2026-12-02 first hardware TI joint point. After the host interruption,
+Ctrl+C had left the board training, and the next
+host run consumed the prior baseline's END as its own reply. The TI suite
+now drains previous output until the read-only help response starts, then
+reads status before setup. Regression covers stale rows and END markers.
+The board reported verified TI mode, phase_fault=0 and a valid code-9
+baseline. Run `axis_suite_20261202_ti_joint_resume` reused it. Injected
+offset +16 on B, IFC B=14, and fine code 11 (+2). PRE means
++16.988 codes / -12.544% / +22.631 ps residual. TRAIN 600/600 returned to
+code 9. Frozen HOLD 400/400 means +0.12786 codes / +263.07 ppm / +6.5791 ps.
+All passed at score bounds 0.2008 code / 619.93 ppm / 7.039 ps, respectively.
+The final restore succeeded and the separate snapshot is tagged interleaved.
+Observed on one dither-only corner with the board estimator; no independent
+timing metrology, full-band verification or repeatability test.
+
+2026-12-02 hardware TI test path, offline validation. Use
+`adc -cal loop test ti on` after normal skew bring-up. The transaction checks
+divide-by-1 and manual phase, measures the fixed-clock delay before and after
+setting only B's 0x0109 half-cycle bit, verifies readback, resets JESD and
+requires fresh frames. A failed post-write check latches a fault. Both
+measurements require 12/16 usable dither frames, SD below 0.05 samples and
+the change within 0.15 samples of the intended half sample. This is coarse
+mode admission, not precision. TI de-framing ranks splits by broadband phase
+fit around B's intended half-step. The feedback estimator reports residual
+delay after subtracting half a sample, and the existing joint TRAIN/HOLD
+controller and fine skew transaction operate on that residual. Use
+`suite --joint --require-ti` for separate joint injection and independent
+HOLD results. The first experiment requires input dither below the individual
+ADC Nyquist frequency; full-band folded spectra are outside this model.
+The corrected output snapshot retains the interleaved dither samples for
+validation and tags its A/B ordering. The TI path has no tone fit.
+Two dither-only simulated joint cases with randomized DMA rotations and
+opposite residual skew signs gave HOLD means of -0.266/-0.267 code,
+36/25 ppm and +1.22/+4.40 ps. Firmware built, full simulator, golden replay
+and host tests passed. Hardware phase action and precision still need bench
+verification. Procedure: `firmware/thesis_v3_loop_appl/README.md`.
+
 2026-11-25 dither-power ladder, start. The bench vector is
 `dither_only/*_amp32767_dither_only_p130.txt` (65-sample spacing, 128 events),
 not 260-spacing wave 3; `waveforms/dither_power/*_p130.txt` scale it exactly

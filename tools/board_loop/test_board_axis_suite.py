@@ -110,6 +110,8 @@ class FirmwarePort:
         reply = [f'uart-cmd$: {command}']
         if command == self.fault:
             reply += ['LOOP-SKEW-TXN result=RECOVERY_REQUIRED', 'LOOP-TEST-END result=ERROR']
+        elif command == 'adc -cal loop test help':
+            reply += ['LOOP-TEST-HELP (test commands)', 'LOOP-TEST-END result=OK']
         elif command == 'adc -cal loop test status':
             reply += self.status() + ['LOOP-TEST-END result=OK']
         elif words[3:5] == ['test', 'config']:
@@ -546,6 +548,74 @@ class SuiteTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'joint_run=1'):
                 self.execute(port, self.joint_arguments(Path(folder)/'old'))
             self.assertEqual(port.commands, ['adc -cal loop test status'])
+
+    def test_ti_joint_requires_verified_interleaving_before_writes(self):
+        with tempfile.TemporaryDirectory() as folder:
+            port = FirmwarePort()
+            args = self.joint_arguments(Path(folder)/'parallel', '--require-ti')
+            with self.assertRaisesRegex(ValueError, 'TI mode needs'):
+                self.execute(port, args)
+            self.assertEqual(port.commands, ['adc -cal loop test help', 'adc -cal loop test status'])
+
+    def test_ti_probes_only_fresh_status_after_an_interrupted_run(self):
+        with tempfile.TemporaryDirectory() as folder:
+            class BusyPort(FirmwarePort):
+                def write(self, data):
+                    if data == b'adc -cal loop test help\r':
+                        self.output += (
+                            b'LOOP-TEST-ROW phase=baseline_hold attempt=99 st=ok\r\n'
+                            b'LOOP-TEST-BASELINE valid=0 fault=1\r\n'
+                            b'LOOP-TEST-END result=ERROR\r\n'
+                            b'LOOP-TEST-INJECT kind=software-offset channel=1 codes=0\r\n'
+                            b'LOOP-TEST-END result=OK\r\n')
+                    return super().write(data)
+
+                def status(self):
+                    return super().status() + ['LOOP-TEST-TI supported=1 interleaved=1 phase_fault=0']
+
+            out = Path(folder)/'fresh'
+            port = BusyPort()
+            args = self.joint_arguments(out, '--require-ti', '--reuse-baseline', '--no-viewer',
+                                        '--gain-points=13', '--skew-points=0')
+            self.assertEqual(self.execute(port, args)[0], 0)
+            self.assertEqual(port.commands[:2], ['adc -cal loop test help', 'adc -cal loop test status'])
+            self.assertTrue(json.loads((out/'meta.json').read_text())['interleaved'])
+
+    def test_ti_cancellation_check_separates_firmware_and_output_verdicts(self):
+        class TiPort(FirmwarePort):
+            def status(self):
+                ti = 'LOOP-TEST-TI supported=1 interleaved=1 phase_fault=0'
+                return super().status() + [ti + (' ti_output_cancel=1' if self.cancel_capable else '')]
+
+            def write(self, data):
+                super().write(data)
+                if self.signal_status == 'cancelled':
+                    self.output = self.output.replace(b'samples=512 coefficients=frozen\n',
+                                                      b'samples=512 coefficients=frozen reason=validated\n')
+                    self.output = self.output.replace(b'sample_rate_hz=1300000000\n',
+                                                      b'sample_rate_hz=1300000000 reason=validated interleaved=1\n')
+
+        with tempfile.TemporaryDirectory() as folder:
+            base = Path(folder)
+            args = self.joint_arguments(base/'old', '--require-ti-cancel')
+            port = TiPort()
+            port.cancel_capable = False
+            with self.assertRaisesRegex(ValueError, 'ti_output_cancel=1'):
+                self.execute(port, args)
+            self.assertEqual(port.commands, ['adc -cal loop test help', 'adc -cal loop test status'])
+
+            for status, code in (('cancelled', 0), ('no-tone', 1)):
+                out = base/status
+                args = self.joint_arguments(out, '--require-ti-cancel', '--no-viewer',
+                                            '--gain-points=13', '--skew-points=0')
+                port = TiPort(signal_status=status)
+                port.cancel_capable = True
+                self.assertEqual(self.execute(port, args)[0], code)
+                with (out/'summary.csv').open() as records:
+                    result = next(csv.DictReader(records))
+                self.assertEqual(result['pass'], 'True')
+                self.assertEqual(result['signal_cancellation_pass'], str(code == 0))
+                self.assertEqual(port.commands[-1], 'adc -cal loop test restore')
 
     def test_joint_hold_failure_names_the_failing_axis_and_continues(self):
         with tempfile.TemporaryDirectory() as folder:

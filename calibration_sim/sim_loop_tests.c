@@ -1422,6 +1422,102 @@ static void test_recorded_wide_dither_output(sim_assert_context_t *ctx, FILE *su
     }
 }
 
+static void test_interleaved_joint(sim_assert_context_t *ctx, FILE *summary)
+{
+    static uint8_t raw[2 * LT_WORDS];
+    adc_cal_loop_config_t dither, hardware = {0};
+    adc_cal_loop_default_config(&dither);
+    dither.amp_dbfs = -120.0;
+    dither.sig_cycles = 0;
+    dither.dither_edge_dac = 8;
+    dither.dither_top_dac = 6;
+    dither.dither_scale_lsb = 10000.0;
+    hardware.fs_dac = 1.3e9;
+    hardware.adc_ratio = 1;
+    const double half_ps = 0.5e12 / hardware.fs_dac;
+    for (int direction = -1; direction <= 1; direction += 2) {
+        lt_bench_t bench;
+        adc_cal_loop_options_t opt;
+        adc_cal_loop_actuator_t act;
+        lt_bench_init(&bench, &dither, 187U);
+        bench.invert_b = direction < 0;
+        bench.gain_b = 1.12;
+        bench.offset_b = 24.0;
+        bench.noise = 0.5;
+        bench.skew_b_ps = half_ps + direction * 78.0;
+        adc_cal_loop_default_options(&opt);
+        opt.reference_free = opt.interleaved = 1;
+        adc_cal_loop_default_actuator(&act);
+        act.ctx = &bench;
+        act.request_steps = lt_request_steps;
+        SIM_ASSERT_EQ_INT(ctx, adc_cal_loop_init(&g_loop, &hardware, &opt, NULL, &act), 0);
+        adc_cal_loop_test_tone_calls(1);
+        SIM_ASSERT_EQ_INT(ctx, adc_cal_loop_run(&g_loop, 180U, lt_capture, &bench,
+                          NULL, NULL, raw, sizeof(raw)), 180);
+        SIM_ASSERT_TRUE(ctx, !g_loop.skew_abort && bench.moves > 0);
+        SIM_ASSERT_NEAR(ctx, bench.skew_b_ps + bench.skew_cmd_b_ps, half_ps, 10.0);
+        g_loop.opt.close_skew_loop = 0;
+        g_loop.opt.update_axes = 0;
+        double gain = 0.0, offset = 0.0, skew = 0.0;
+        const int code = g_loop.act.code;
+        for (unsigned i = 0; i < 40U; ++i) {
+            adc_cal_loop_row_t row;
+            const long bytes = lt_capture(&bench, raw, sizeof(raw));
+            SIM_ASSERT_EQ_INT(ctx, adc_cal_loop_step(&g_loop, raw, (size_t)bytes, &row), 0);
+            SIM_ASSERT_EQ_INT(ctx, row.rejected, ADC_CAL_LOOP_REJECT_NONE);
+            SIM_ASSERT_EQ_INT(ctx, row.prep.rotation, bench.last_rotation);
+            gain += row.est.gain_mag_ratio - 1.0;
+            offset += row.est.offset_mismatch_codes;
+            skew += row.est.skew_used_ps;
+        }
+        SIM_ASSERT_EQ_INT(ctx, adc_cal_loop_test_tone_calls(0), 0);
+        SIM_ASSERT_EQ_INT(ctx, g_loop.act.code, code);
+        SIM_ASSERT_NEAR(ctx, gain/40.0, 0.0, 0.001);
+        SIM_ASSERT_NEAR(ctx, offset/40.0, 0.0, 0.5);
+        SIM_ASSERT_NEAR(ctx, skew/40.0, 0.0, 10.0);
+        fprintf(summary, "TI joint dither-only start=%+d gain_ppm=%g offset_codes=%g skew_ps=%g\n",
+                direction, gain*25000.0, offset/40.0, skew/40.0);
+
+        /* Both output cases use fresh DMA frames after the joint HOLD. */
+        const adc_cal_loop_state_t frozen = g_loop.state;
+        long bytes = lt_capture(&bench, raw, sizeof(raw));
+        SIM_ASSERT_EQ_INT(ctx, adc_cal_loop_make_output(&g_loop, raw, (size_t)bytes), 0);
+        SIM_ASSERT_EQ_INT(ctx, g_loop.output.status, ADC_CAL_LOOP_OUTPUT_NO_TONE);
+        SIM_ASSERT_TRUE(ctx, memcmp(g_loop.output_a, g_loop.cal_a,
+                                  g_loop.output.n_samples * sizeof(double)) == 0);
+        SIM_ASSERT_TRUE(ctx, memcmp(g_loop.output_b, g_loop.cal_b,
+                                  g_loop.output.n_samples * sizeof(double)) == 0);
+
+        adc_cal_loop_config_t combined = dither;
+        combined.sig_cycles = 1276;
+        combined.amp_dbfs = -10.0;
+        bench.cfg = &combined;
+        bytes = lt_capture(&bench, raw, sizeof(raw));
+        SIM_ASSERT_EQ_INT(ctx, adc_cal_loop_make_output(&g_loop, raw, (size_t)bytes), 0);
+        fprintf(summary, "TI output start=%+d status=%s reason=%s cv_db=%g/%g\n", direction,
+                adc_cal_loop_output_status_name(g_loop.output.status), g_loop.output.reason,
+                g_loop.output.validation_db_a, g_loop.output.validation_db_b);
+        SIM_ASSERT_EQ_INT(ctx, g_loop.output.status, ADC_CAL_LOOP_OUTPUT_CANCELLED);
+        SIM_ASSERT_TRUE(ctx, g_loop.output.validation_db_a > 20.0);
+        SIM_ASSERT_TRUE(ctx, g_loop.output.validation_db_b > 20.0);
+        SIM_ASSERT_TRUE(ctx, memcmp(&frozen, &g_loop.state, sizeof(frozen)) == 0);
+        SIM_ASSERT_EQ_INT(ctx, g_loop.act.code, code);
+        adc_cal_loop_tone_fit_t tone_a, tone_b;
+        const double f0 = (double)combined.sig_cycles / adc_cal_loop_n_adc_period(&combined);
+        SIM_ASSERT_EQ_INT(ctx, adc_cal_loop_fit_tone(g_loop.output_a, g_loop.output.n_samples,
+                                                   f0, 0, &tone_a), 0);
+        SIM_ASSERT_EQ_INT(ctx, adc_cal_loop_fit_tone(g_loop.output_b, g_loop.output.n_samples,
+                                                   f0, 0, &tone_b), 0);
+        SIM_ASSERT_NEAR(ctx, tone_a.amplitude,
+                        pow(10.0, combined.amp_dbfs/20.0) * ADC_CAL_LOOP_DAC_FULL_SCALE *
+                        bench.adc_scale * bench.gain_a * frozen.gain_corr_a, 3.0);
+        const double delay_samples = (bench.skew_b_ps + bench.skew_cmd_b_ps - bench.skew_a_ps) *
+                                     hardware.fs_dac * 1e-12;
+        SIM_ASSERT_NEAR(ctx, remainder(tone_b.phase-tone_a.phase, 2.0*LT_PI),
+                        2.0*LT_PI*f0*delay_samples, 0.005);
+    }
+}
+
 void sim_loop_tests_run_native(sim_assert_context_t *ctx, FILE *summary)
 {
     fprintf(summary, "\n== calibration_loop_c native tests ==\n");
@@ -1444,6 +1540,7 @@ void sim_loop_tests_run_native(sim_assert_context_t *ctx, FILE *summary)
     test_blind_closed_loop(ctx, summary);
     test_learned_dither_output(ctx, summary);
     test_recorded_wide_dither_output(ctx, summary);
+    test_interleaved_joint(ctx, summary);
     sim_board_axis_tests_run(ctx, summary);
 }
 

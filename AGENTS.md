@@ -111,7 +111,8 @@ Procedures: `docs/bench/CALIBRATION_STARTUP.md`, `calibration_loop/CALIBRATION_L
 - Shared C estimators are compiled into both firmware and sim: no Xilinx headers;
   board glue stays in `butils*.c`.
 - DMA frame: `w0..w3` = A, `w4..w7` = B, signed 14-bit left-aligned in `int16_t`.
-  Channels are parallel (same instants), not interleaved.
+  Parallel sampling is the default. The opt-in hardware TI test uses a
+  separate DMA phase check and verifies the half-cycle shift with dither.
 - De-framing picks the split by `|corr(A,B)|` plus the half-group lag test.
   Never re-split at `rot + 4` to "swap" channels.
 - Every sample-clock delay write resets the JESD link; captures inside that
@@ -128,6 +129,9 @@ Procedures: `docs/bench/CALIBRATION_STARTUP.md`, `calibration_loop/CALIBRATION_L
 
 ## Current status (2026-11-19, details in history)
 
+- Hardware TI joint calibration passed independent HOLD on one board corner
+  with band-limited dither. Broader coverage remains open. Use
+  `loop test ti on` and `suite --joint --require-ti`.
 - Output revision 2 (separate core <= period/3 and ringing support <= 3*period/4
   gates) cancelled dither on one fresh board frame (~22 dB A/B). Not tone
   metrology, not three-axis precision.

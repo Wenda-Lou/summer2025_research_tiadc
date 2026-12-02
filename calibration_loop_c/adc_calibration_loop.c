@@ -583,6 +583,52 @@ static void align_to_loop(adc_cal_loop_t *loop, const double *residual, int n_re
     }
 }
 
+static int blind_estimate(adc_cal_loop_t *loop, const double *a, const double *b,
+                          size_t count, adc_cal_loop_block_estimate_t *out);
+
+/* In TI mode rank possible DMA splits by their broadband phase consistency
+ * around the intended half-sample shift. Zero-lag correlation can prefer the
+ * wrong split when the streams deliberately sample different instants. */
+static int prepare_interleaved(adc_cal_loop_t *loop, int n_words, adc_cal_loop_prep_t *prep)
+{
+    int best = -1, best_sign = 1;
+    double best_rms = DBL_MAX;
+    for (int rot = 0; rot < 8; ++rot) {
+        const int n = split_at(loop->words, n_words, rot, loop->work_y, loop->work_r);
+        if (!n) continue;
+        for (int sign = 1; sign >= -1; sign -= 2) {
+            adc_cal_loop_block_estimate_t est;
+            if (sign < 0)
+                for (int i = 0; i < n; ++i) loop->work_r[i] = -loop->work_r[i];
+            if (blind_estimate(loop, loop->work_y, loop->work_r, (size_t)n, &est) != 0 ||
+                !loop_isfinite(est.skew_used_ps) ||
+                fabs(est.skew_mismatch_samples) > loop->opt.max_skew_samples)
+                continue;
+            if (est.spectrum.phase_rms < best_rms) {
+                best_rms = est.spectrum.phase_rms;
+                best = rot;
+                best_sign = sign;
+            }
+        }
+    }
+    if (best < 0) {
+        /* Preserve normal frame/quality rejection reporting without feeding an
+         * unqualified split to the controller. */
+        return 1;
+    }
+    const int n = split_at(loop->words, n_words, best, loop->ch_a, loop->ch_b);
+    prep->corr = corr_of(loop->ch_a, loop->ch_b, n);
+    if (best_sign < 0)
+        for (int i = 0; i < n; ++i) loop->ch_b[i] = -loop->ch_b[i];
+    prep->n_samples = (size_t)n;
+    prep->rotation = best;
+    prep->n0 = prep->n0_natural = -1;
+    /* Coherence is already gated against the phase-appropriate limit. */
+    prep->align_margin = loop->opt.min_align_margin;
+    prep->sign_a = prep->sign_b = 1.0;
+    return 0;
+}
+
 int adc_cal_loop_prepare_capture(adc_cal_loop_t *loop, const uint8_t *raw, size_t n_bytes,
                                  adc_cal_loop_prep_t *prep)
 {
@@ -605,6 +651,8 @@ int adc_cal_loop_prepare_capture(adc_cal_loop_t *loop, const uint8_t *raw, size_
     }
     memset(prep, 0, sizeof(*prep));
     unpack_words(raw, n_bytes, loop->words, &n_words);
+    if (loop->opt.interleaved)
+        return prepare_interleaved(loop, n_words, prep);
 
     /* deframe(): primary key |corr|, tie-break 1e-3 * purity */
     for (int rot = 0; rot < 8; ++rot) {
@@ -1746,6 +1794,9 @@ int adc_cal_loop_init(adc_cal_loop_t *loop, const adc_cal_loop_config_t *cfg,
     } else if (adc_cal_loop_config_validate(cfg, NULL) != 0) {
         return -2;
     }
+    if (opt != NULL && opt->interleaved &&
+        (!opt->reference_free || (state != NULL && state->skew_target_ps != 0.0)))
+        return -2;
     memset(loop, 0, sizeof(*loop));
     loop->cfg = *cfg;
     loop->n0_override = -1;
@@ -1906,6 +1957,11 @@ int adc_cal_loop_step(adc_cal_loop_t *loop, const uint8_t *raw, size_t n_bytes,
     row->skew_code = loop->act.code;
 
     rc = adc_cal_loop_prepare_capture(loop, raw, n_bytes, &row->prep);
+    if (rc == 1) {
+        row->rejected = ADC_CAL_LOOP_REJECT_ALIGN_MARGIN;
+        row_state(loop, row);
+        return 0;
+    }
     if (rc != 0) {
         row->rejected = ADC_CAL_LOOP_REJECT_CAPTURE;
         return rc;

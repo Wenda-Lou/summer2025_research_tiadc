@@ -230,7 +230,7 @@ class Console:
         self.context = {}
         self.last_lines = []
 
-    def command(self, command, marker="LOOP-TEST-END", timeout=None):
+    def command(self, command, marker="LOOP-TEST-END", timeout=None, *, start=None):
         if command.startswith(('adc -cal loop test baseline ', 'adc -cal loop test run ',
                                'adc -cal loop test step ')) and not command.endswith(' full'):
             command += ' full'
@@ -253,6 +253,14 @@ class Console:
                     line = line.split(':', 1)[1].strip()
                 payload = line.startswith('LOOP-TEST-ROW ')
                 signal_payload = line.startswith('LOOP-SIGNAL-DATA ')
+                if start is not None:
+                    if not line.startswith(start):
+                        # A previous Python run can leave the board training.
+                        # Drain its rows and ENDs until this read-only reply starts.
+                        if not payload and not signal_payload:
+                            self.log.write(line + "\n")
+                        continue
+                    start = None
                 if payload or line.startswith('LOOP-TEST-CAPTURE '):
                     self.records.append(dict(fields(line), **self.context))
                 if not payload and not signal_payload:
@@ -413,6 +421,8 @@ def save_point(console, lines, log_path, result, args, read_signal=True):
     result["signal_status"] = advertised.get("status", "not-advertised")
     result["signal_downloaded"] = False
     result["signal_skipped"] = args.no_signal or not read_signal
+    if getattr(args, "require_ti_cancel", False):
+        result["signal_cancellation_pass"] = False
     csv_path, json_path, _ = save_test_results(lines, log_path, result)
     signal_path = None
     try:
@@ -436,6 +446,12 @@ def save_point(console, lines, log_path, result, args, read_signal=True):
             result["signal_status"] = signal_meta["status"]
             result["signal_downloaded"] = True
             result["signal_csv"] = signal_path.name
+            if getattr(args, "require_ti_cancel", False):
+                result["signal_cancellation_pass"] = (
+                    advertised.get("reason") == "validated" and
+                    signal_meta["dither_cancelled"] and signal_meta.get("reason") == "validated" and
+                    signal_meta.get("interleaved") == "1"
+                )
             print(f"SIGNAL {signal_meta['status']}: {signal_path} (independent of HOLD)")
     except Exception as exc:
         result['signal_error'] = str(exc)
@@ -456,6 +472,10 @@ def save_point(console, lines, log_path, result, args, read_signal=True):
 
 def run(args):
     suite = args.mode == "suite"
+    require_ti_cancel = getattr(args, 'require_ti_cancel', False)
+    if require_ti_cancel and args.no_signal:
+        raise ValueError("--require-ti-cancel needs the downloaded output snapshot")
+    require_ti = suite and (args.require_ti or require_ti_cancel)
     if suite and args.wave is not None:
         raise ValueError("suite uses reference-free calibration; omit --wave")
     if suite and not 150 <= args.acquire_phase_mrad <= 750:
@@ -526,6 +546,10 @@ def run(args):
                 console = Console(port, log, args.timeout)
                 records = console.records
                 if suite:
+                    if require_ti:
+                        _, ready = console.command("adc -cal loop test help", start="LOOP-TEST-HELP ")
+                        if not ready:
+                            raise BenchFault("TI console synchronization failed; no test writes sent")
                     preflight = console.require("adc -cal loop test status")
                     routes = next((fields(line) for line in preflight
                                    if line.startswith('LOOP-TEST-ROUTES ')), {})
@@ -541,6 +565,13 @@ def run(args):
                         raise ValueError("Requested acquisition phase gate requires the updated ELF; no writes sent")
                     if joint and routes.get('joint_run') != '1':
                         raise ValueError("--joint requires the joint-run ELF (LOOP-TEST-ROUTES joint_run=1); no writes sent")
+                    ti = next((fields(line) for line in preflight
+                               if line.startswith('LOOP-TEST-TI ')), {})
+                    meta['interleaved'] = ti.get('interleaved') == '1'
+                    if require_ti_cancel and ti.get('ti_output_cancel') != '1':
+                        raise ValueError("TI output canceller is missing: load the ELF with ti_output_cancel=1; no writes sent")
+                    if require_ti and (not meta['interleaved'] or ti.get('phase_fault') != '0'):
+                        raise ValueError("TI mode needs a verified 'adc -cal loop test ti on'; no writes sent")
                     quality_supported = routes.get('acquisition_phase_gate') == '1'
                 if args.wave is not None:  # optional compatibility with older firmware
                     console.require(f"adc -cal loop wave {args.wave}", "LOOP-WAVE")
@@ -760,6 +791,9 @@ def run(args):
                             print(f"POINT {'PASS' if result['pass'] else 'FAIL'}: {label} "
                                   f"repeat={repeat+1}/{args.repeats} "
                                   f"{outcome}; files saved", flush=True)
+                            if require_ti_cancel:
+                                verdict = "PASS" if result["signal_cancellation_pass"] else "FAIL"
+                                print(f"TI OUTPUT CANCELLATION {verdict}: {result['signal_status']}", flush=True)
                             # Preserve completed points even if a later transaction fails.
                             log.write("# result: " + json.dumps(result, sort_keys=True) + "\n")
                     console.require("adc -cal loop test restore")
@@ -804,7 +838,8 @@ def run(args):
         else:
             from loop_viewer_export import write_viewer
         print(f"viewer: {write_viewer(out, open_browser=True)}")
-    return 0 if all(s["pass"] for s in summaries) else 1
+    return 0 if all(s["pass"] and (not require_ti_cancel or s.get("signal_cancellation_pass"))
+                    for s in summaries) else 1
 
 
 def analyse(args):
@@ -872,6 +907,10 @@ def parser():
                                  "combination of the point lists (default corners: offset -32,32 x "
                                  "IFC 10,0 x skew code 0,32); needs joint_run=1 firmware")
             sp.add_argument("--offset-points", help="ADC codes; default: 32,31,...,-32")
+            sp.add_argument("--require-ti", action="store_true",
+                            help="refuse to start unless the board reports a verified hardware TI mode")
+            sp.add_argument("--require-ti-cancel", action="store_true",
+                            help="require TI output-cancellation firmware and a validated downloaded snapshot")
             sp.add_argument("--gain-points", help="IFC codes; default: 10,11,12,13,14,15,0 (1.36..2.04 Vpp)")
             sp.add_argument("--skew-mode", choices=('absolute', 'relative'), default='absolute',
                             help="default: absolute hardware codes; relative adds the baseline code")
