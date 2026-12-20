@@ -1,4 +1,4 @@
-# Source register for two-channel TI-ADC calibration
+# Source register for two-channel TI-ADC dither cancellation and calibration
 
 [Review and proposed comparisons](README.md) · [BibTeX library](references.bib) · [Related work](related_work.tex) · [Novelty analysis](NOVELTY_ANALYSIS.md)
 
@@ -6,9 +6,10 @@
 
 The search covers work available by 19 December 2026. R01–R30 follow the reading
 list on pp. 7–9 of the supplied *TIADC Literature Review*. R31–R36 extend it;
-R37–R43 were added by a follow-up search on 19 December 2026. The identifiers
-stay fixed when LaTeX renumbers citations. Each linked name is the exact
-BibTeX key. A publication pair can describe one design.
+R37–R43 were added by a calibration-focused follow-up search on 19 December
+2026; R44–R51 by a cancellation-focused follow-up on the same date. The
+identifiers stay fixed when LaTeX renumbers citations. Each linked name is the
+exact BibTeX key. A publication pair can describe one design.
 
 This was a targeted search of journal and conference pages, author copies,
 institutional repositories, arXiv and public technical disclosures. Search
@@ -25,19 +26,29 @@ pages for all-digital blind calibration, global dither and injection-based
 calibration. Seven sources (R37–R43) were added because they change the
 novelty comparison.
 
+A second follow-up on the same date reoriented the review toward dither
+cancellation. It searched *dither cancellation*, *dither removal*, *dither
+subtraction*, *self-cancelling dither*, *PN-dither subtraction*, *unknown
+dither sequence* and *template-free dither cancellation*, together with
+adjacent *blind sparse deconvolution* and *spike-train identification*.
+Eight sources (R44–R51) were added: five known-dither cancellation or
+reference-subtraction sources and three adjacent sparse-deconvolution methods.
+
 **Text** means the relevant passage, equation or figure description was checked,
 including indexed excerpts. **Abstract** limits the claim to a public abstract.
 **Record** indicates bibliographic or chapter-level information. These levels
-describe access, not research quality. The 26 text checks, 16 abstract checks
-and 1 record check include preprints, a thesis, books and a patent application.
-R37–R43 are all abstract-level checks.
+describe access, not research quality. The 31 text checks, 19 abstract checks
+and 1 record check include preprints, a thesis, books and patent applications.
+R37–R43 are all abstract-level checks; R49–R51 are abstract-level, and
+R44–R48 are text or indexed-excerpt checks.
 
-DOI metadata was checked against Crossref/OpenAlex for all 37 DOI-bearing
-entries; the six entries without a DOI have a public author copy, preprint,
-online chapter or university record. The earliest entry is Welch (1967). R05
-has appeared in *IEEE JSSC* **61**(9), 4757–4769, September 2026. R07 uses the
-January 2017 issue year. R19 links to the phase-data paper by DOI. R02/R03 and
-R04/R05 each describe one line of work.
+DOI metadata was checked against Crossref/OpenAlex for all 40 DOI-bearing
+entries. Patent entries were checked on Google Patents; the remaining no-DOI
+sources have a public author copy, preprint, online chapter or proceedings
+record. The earliest entry is Welch (1967). R05 has appeared in *IEEE JSSC*
+**61**(9), 4757–4769, September 2026. R07 uses the January 2017 issue year.
+R19 links to the phase-data paper by DOI. R02/R03 and R04/R05 each describe
+one line of work.
 
 ## Hardware, injection and calibration signals
 
@@ -114,3 +125,23 @@ an abstract-level check.
 | R41 | [Xu2025SignalIndependent](https://doi.org/10.1007/s00034-024-02873-1) | Abstract | Journal abstract; Crossref/OpenAlex metadata (online 2024, issue 2025) | A user-provided calibration signal is sampled by all channels in calibration mode to estimate offset, gain and timing. Signal-independent background calibration still supplies a calibration signal; not a sequence-unaware shared-pulse estimator. |
 | R42 | [Chung2026GlobalDither](https://doi.org/10.1109/TCSI.2026.3744173) | Abstract | IEEE TCAS-I abstract; OpenAlex metadata | DC-coupled current-mode global dither injection for signal-independent background gain and offset calibration in an 8-way 16-GS/s pipelined-SAR ADC. Global dither for gain and offset is prior art; timing is not covered. |
 | R43 | [Zhang2024DitherCICC](https://doi.org/10.1109/CICC60959.2024.10528960) | Abstract | IEEE CICC abstract; Crossref metadata | Differ-based dither injection accelerates a signal-independent background timing calibration in a 16-way 8-bit 20-GS/s TI-SAR ADC. Known-dither timing prior art beyond the shared-reference designs. |
+
+## Cancellation-focused additions (19 December 2026)
+
+A second follow-up on the same date reoriented the review from calibration to
+dither cancellation. R44–R48 are known-dither cancellation or reference-
+subtraction sources (a pipeline-ADC paper and patents); R49–R51 are adjacent
+blind sparse-deconvolution methods. None is a direct prior for learning event
+spacing, signs and per-channel profiles from a residual with no supplied
+sequence.
+
+| ID | Source | Access | Evidence | Relevance and limit |
+|---|---|---|---|---|
+| R44 | [Shu2006Dither](https://doi.org/10.1109/VLSIC.2006.1705388) | Text | IEEE introduction excerpt | Signal-dependent dithering for background MDAC-gain calibration; discusses the PN-dither scheme in which the injected dither is correlated with the same PN sequence and subtracted digitally. Known sequence; pipeline ADC; not TI-ADC or sequence-unaware. |
+| R45 | [Bruhns2006DitherPatent](https://patents.google.com/patent/US7015851B1/en) | Text | Google Patents: background, summary, filter/correlator description | Known single-bit PRBS dither is removed by correlation and adaptive digital filtering; the digital filter emulates the analog path. Sequence is known; the analog response is estimated. |
+| R46 | [Speir2017DitherPatent](https://patents.google.com/patent/US9654133B2/en) | Text | Google Patents page and indexed dither-subtraction passage | Dither subtraction in ADC calibration; notes that actual analog dither may not be precisely known and is measured/calibrated before subtraction. The sequence and timing are still known; examples mention TI sub-ADCs. |
+| R47 | [Gupta2024TIADCPatent](https://patents.google.com/patent/US20240137034A1/en) | Text | Google Patents: definitions and FIGS. 4–14 | TI-ADC skew correction adds known digital multi-tone reference signals and subtracts their digital replica at the output. Demonstrates known-reference subtraction in a TI-ADC; not unknown-sequence pulse cancellation. |
+| R48 | [US2025DitherPatent](https://patents.google.com/patent/US20250219652A1/en) | Text | Google Patents page and indexed dither-removal passage | Recent TI patent application describes dither-removal circuitry using a known dither signal. Shows continuing industrial activity in known-dither cancellation; no unknown-sequence learning. |
+| R49 | [Ekanadham2011Blind](https://proceedings.neurips.cc/paper_files/paper/2011/hash/e0ec453e28e061cc58ac43f91dc2f3f0-Abstract.html) | Abstract | NeurIPS abstract | Blind sparse deconvolution jointly estimates a spike train and its waveforms. Adjacent signal-processing formulation; not two-channel TI-ADC, known tone, equal spacing, ±1 signs or cross-event validation. |
+| R50 | [Labat2006Sparse](https://doi.org/10.1109/ICASSP.2006.1660729) | Abstract | IEEE ICASSP abstract | Sparse blind deconvolution notes time-shift and scale ambiguities. Useful for identifiability framing; not ADC dither cancellation. |
+| R51 | [Chi2016Blind](https://doi.org/10.1109/JSTSP.2016.2543462) | Abstract | IEEE JSTSP abstract | Guaranteed blind sparse-spike deconvolution with a low-dimensional PSF model. Adjacent method; assumptions differ from sparse, equally spaced, signed pulses with a dominant tone. |
