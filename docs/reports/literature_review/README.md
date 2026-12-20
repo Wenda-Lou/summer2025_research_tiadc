@@ -36,6 +36,7 @@ in the 19 December 2026 follow-up searches.
 | [Sun et al., 2023](https://doi.org/10.3390/electronics12245042), [Zhi et al., 2024](https://doi.org/10.1049/ell2.70030), [Zhang et al., 2026](https://doi.org/10.1109/TCSII.2026.3734270), [Yu et al., 2026](https://doi.org/10.1109/TIM.2026.3754135), [Wang et al., 2026](https://doi.org/10.1109/TIM.2026.3652743) | Natural input and channel statistics | Blind all-digital calibration of multiple mismatches | They already handle blind multi-error calibration; they do not inject or remove a dither. They are contrast, not competitors for cancellation. |
 | [García et al., 2012](https://web-archives.iram.fr/TA/backend/signalprocessing/8Ghzspectro.pdf#page=4) | Noise with controlled bandwidth, no sample-by-sample replica | Wideband mean/variance and image-power calibration | Closest unknown-excitation calibration precedent, but changes excitation and does not cancel a shared pulse train. |
 | [Ekanadham et al., 2011†](https://proceedings.neurips.cc/paper_files/paper/2011/hash/e0ec453e28e061cc58ac43f91dc2f3f0-Abstract.html), [Labat and Idier, 2006†](https://doi.org/10.1109/ICASSP.2006.1660729), [Chi, 2016†](https://doi.org/10.1109/JSTSP.2016.2543462) | Unknown waveform and sparse events | Blind sparse deconvolution / spike-train identification | Adjacent methodology. The assumptions differ: our class has a known tone, equal spacing, binary signs, two channels and cross-event validation. |
+| [Dastin-van Rijn et al., 2021†](https://doi.org/10.1016/j.crmeth.2021.100010) | Exact known stimulation period; repeating artifact | PARRM reconstructs and subtracts a high-fidelity artifact template in neural recordings | Adjacent other-field precedent. The period is known and the artifact repeats across cycles; not unknown-spacing ±1 pulses in a TI-ADC. |
 | [Chen and Blum, 2018](https://arxiv.org/abs/1805.01533) | Unknown samples vs known pulse shape with unknown complex amplitudes | Passive-radar inference | Distinguishes which pulse information is withheld; not a TI-ADC or dither-cancellation prior. |
 
 ## What is not novel, and the gap that remains
@@ -61,7 +62,7 @@ snapshot with a dominant tone and a shared train of sparse, equally spaced,
 signed pulses, can the canceller learn the event spacing, per-event signs and
 channel-specific pulse profiles from the residual---with no supplied template,
 event schedule or polarity sequence---validate them on independent events, and
-subtract them?** No direct prior for that setting was found in the 51-source
+subtract them?** No direct prior for that setting was found in the 52-source
 register. This is a candidate capability claim, not a priority claim.
 
 ## What is defensible
@@ -161,8 +162,9 @@ closed-loop updates and frozen HOLD separate.
    analog-path estimation.
 3. Speir et al. (2017) and Gupta and Singh (2024) — dither subtraction with
    measured analog amplitude and known-reference subtraction in TI-ADCs.
-4. Ekanadham et al. (2011), Labat and Idier (2006) and Chi (2016) — adjacent
-   blind sparse deconvolution and identifiability.
+4. Ekanadham et al. (2011), Labat and Idier (2006), Chi (2016) and Dastin-van
+   Rijn et al. (2021) — adjacent blind sparse deconvolution and periodic
+   artifact removal.
 5. Cao et al. (2024) and Tao et al. (2024) — dither injection and calibration
    context.
 6. SR-JET (2026), Yu et al. (2026) and Wang et al. (2026) — contrast with blind
@@ -172,7 +174,7 @@ closed-loop updates and frozen HOLD separate.
 ## Using the draft
 
 Include `related_work.tex` from the thesis and add `references.bib` to its
-bibliography. The section uses standard LaTeX commands. R01–R51 in the
+bibliography. The section uses standard LaTeX commands. R01–R52 in the
 [source register](sources.md) map to stable citation keys independently of
 the thesis bibliography style. The detailed claim audit and novelty ranking
 are in [NOVELTY_ANALYSIS.md](NOVELTY_ANALYSIS.md).

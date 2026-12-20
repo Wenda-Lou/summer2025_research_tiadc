@@ -130,7 +130,7 @@ makes subtraction possible. None of these sources learns an unknown event
 schedule, polarity sequence and channel-specific pulse profile from the
 residual and validates them across independent events.
 
-\subsection{Learning unknown sparse pulse trains}
+\subsection{Adjacent artifact and sparse-pulse learning}
 
 Learning a pulse shape and event locations from data is an adjacent
 signal-processing problem. Chen and Blum distinguish unknown waveform samples
@@ -142,10 +142,14 @@ identification~\cite{Ekanadham2011Blind}. Labat and Idier examine sparse blind
 deconvolution and point out time-shift and scale ambiguities that affect
 identifiability~\cite{Labat2006Sparse}. Chi formulates guaranteed blind
 sparse-spike deconvolution with a low-dimensional point-spread-function
-model~\cite{Chi2016Blind}. These methods show that template and event learning
-is not new in general; their models and assumptions differ from a two-channel
-TI-ADC with a dominant tone, equally spaced pulses, binary event signs, and
-channel-specific profiles. They do not provide the cross-event validation
+model~\cite{Chi2016Blind}. Outside ADC calibration, the period-based artifact
+reconstruction and removal method (PARRM) uses the exact period of stimulation
+to construct and subtract a high-fidelity artifact template from neural
+recordings~\cite{DastinvanRijn2021PARRM}. These methods show that template and
+event learning is not new in general. PARRM relies on a known exact period and
+a repeating artifact; the present problem has unknown event spacing, random
+binary event signs, a dominant tone, two channels and channel-specific pulse
+profiles. The adjacent methods also do not provide the cross-event validation
 needed to decide whether a learned profile should be subtracted or rejected.
 
 \subsection{Research gap and contributions}

@@ -1,7 +1,7 @@
 # Novelty analysis: sequence-unaware dither cancellation for two-channel TI-ADCs
 
 **Prepared:** 19 December 2026  
-**Search cut-off:** 19 December 2026; 51-source register  
+**Search cut-off:** 19 December 2026; 52-source register  
 **Status:** Internal working draft — for group discussion; not for external distribution.  
 **Companion files (same folder):** README.md · sources.md · related_work.tex · references.bib · TCAS_II_PLAN.md
 
@@ -24,9 +24,11 @@
   template, event schedule or polarity sequence.
 - **The novelty is not priority in a primitive.** Template-free event/profile
   learning is adjacent to blind sparse deconvolution (Ekanadham et al., 2011;
-  Labat and Idier, 2006; Chi, 2016). The specific two-channel TI-ADC setting,
-  the equal-spacing/binary-sign pulse model, the tone-present residual and the
-  cross-event validation are the distinguishing parts.
+  Labat and Idier, 2006; Chi, 2016) and to periodic artifact removal (PARRM:
+  Dastin-van Rijn et al., 2021, which uses a known exact stimulation period to
+  reconstruct and subtract a repeating artifact). The specific two-channel
+  TI-ADC setting, the equal-spacing/binary-sign pulse model, the tone-present
+  residual and the cross-event validation are the distinguishing parts.
 - **Evidence status.** Current cancellation evidence is pulse-region energy
   reduction only: 48.62/49.52 dB on an offline replay and 22.468/22.274 dB on one
   fresh board output frame. Whole-record SNDR/SFDR/ENOB has not yet been
@@ -75,8 +77,8 @@ description is not supplied to the canceller.
 | Analog-response calibration for dither removal | Bruhns and Pursel (2006), Speir et al. (2017) | Estimating the analog path or dither amplitude is prior art; the sequence is still known. |
 | Blind all-digital multi-mismatch calibration | Sun et al. (2023), Zhi et al. (2024), Zhang et al. (2026), Yu et al. (2026), Wang et al. (2026) | Broad "blind calibration" is occupied, but these methods do not remove an injected dither. |
 | Calibration with unknown or broadband excitation | García et al. (2012), Elbornsson et al. (2005), Divi and Wornell (2009), Vogel (2006) | Unknown/non-template excitation is precedent for calibration; not dither cancellation. |
-| Blind sparse pulse/template learning | Ekanadham et al. (2011), Labat and Idier (2006), Chi (2016) | Adjacent methodology; assumptions differ from the two-channel TI-ADC periodic signed-pulse setting. |
-| Unknown-sequence dither cancellation | None found in the checked 51-source register | Candidate capability gap. |
+| Blind sparse pulse/template learning and periodic artifact removal | Ekanadham et al. (2011), Labat and Idier (2006), Chi (2016), Dastin-van Rijn et al. (2021) | Adjacent methodology; PARRM uses a known exact period and a repeating artifact. Assumptions differ from the two-channel TI-ADC unknown-spacing signed-pulse setting. |
+| Unknown-sequence dither cancellation | None found in the checked 52-source register | Candidate capability gap. |
 
 ## 3. Closest-work comparison
 
@@ -96,6 +98,7 @@ claims require full-text reading.
 | [Sun et al., 2023](https://doi.org/10.3390/electronics12245042), [Zhi et al., 2024](https://doi.org/10.1049/ell2.70030), [Zhang et al., 2026](https://doi.org/10.1109/TCSII.2026.3734270), [Yu et al., 2026](https://doi.org/10.1109/TIM.2026.3754135), [Wang et al., 2026](https://doi.org/10.1109/TIM.2026.3652743) | Natural input and/or channel statistics | Blind multi-mismatch calibration | No injected dither; no cancellation. |
 | [García et al., 2012](https://web-archives.iram.fr/TA/backend/signalprocessing/8Ghzspectro.pdf) | Noise with controlled bandwidth | Mean/variance and image-power calibration | Unknown excitation but no pulse-template/sign learning or dither removal. |
 | [Ekanadham et al., 2011](https://proceedings.neurips.cc/paper_files/paper/2011/hash/e0ec453e28e061cc58ac43f91dc2f3f0-Abstract.html), [Labat and Idier, 2006](https://doi.org/10.1109/ICASSP.2006.1660729), [Chi, 2016](https://doi.org/10.1109/JSTSP.2016.2543462) | Data only | Blind sparse deconvolution / spike-train identification | Adjacent; not two-channel TI-ADC with a dominant tone, equal spacing, ±1 signs and cross-event validation. |
+| [Dastin-van Rijn et al., 2021](https://doi.org/10.1016/j.crmeth.2021.100010) | Exact known stimulation period; repeating artifact | PARRM builds and subtracts a high-fidelity artifact template | Adjacent other-field precedent; known period and repeating waveform, not unknown-spacing signed pulses. |
 | **This work** | **Two channel records; no template, event schedule or polarity** | **Learned signed-pulse cancellation in a frozen snapshot** | **Candidate capability: no direct prior found in the checked register.** |
 
 ### What the comparison establishes
@@ -120,8 +123,8 @@ The novelty must be argued at the capability and characterisation level.
 | C2 | First dither cancellation with an unknown analog response or dither amplitude | **Reject** | Bruhns and Pursel (2006) use an adaptive digital filter emulating the analog path; Speir et al. (2017) measure/calibrate the analog dither before subtraction. |
 | C3 | First dither cancellation with a known digital reference in a TI-ADC | **Reject** | Gupta and Singh (2024) add known digital multi-tone references and subtract them at the output; Tao et al. (2026) single-tap removal. |
 | C4 | First blind all-digital multi-mismatch calibration | **Reject** | Sun et al. (2023), Zhi et al. (2024), Zhang et al. (2026), Yu et al. (2026), Wang et al. (2026). |
-| C5 | To our knowledge, the first sequence-unaware cancellation of a shared-pulse dither by learning event spacing, signs and channel profiles from the residual | **Conditional; no direct prior found** | No matching source in the 51-source register. Candidate capability, not priority. |
-| C6 | A new algorithm for joint event-grid, sign and profile learning from a residual | **Conditional** | Adjacent blind sparse deconvolution is prior art; the specific two-channel equal-spacing ±1-sign + tone model and cross-event validation are the distinguishing parts. |
+| C5 | To our knowledge, the first sequence-unaware cancellation of a shared-pulse dither by learning event spacing, signs and channel profiles from the residual | **Conditional; no direct prior found** | No matching source in the 52-source register. Candidate capability, not priority. |
+| C6 | A new algorithm for joint event-grid, sign and profile learning from a residual | **Conditional** | Adjacent blind sparse deconvolution and periodic artifact removal (PARRM) are prior art; the specific two-channel equal-spacing ±1-sign + tone model and cross-event validation are the distinguishing parts. |
 | C7 | A new identifiability/sign-decision/profile-error analysis for the canceller | **Open; candidate characterisation contribution** | No direct prior found; not yet derived or validated. |
 | C8 | A measured whole-record SNDR/SFDR/ENOB benefit from sequence-unaware cancellation | **Not yet established** | Current evidence is pulse-region energy reduction only. |
 | C9 | The sequence-unaware shared-pulse calibration front end | **Background / enabling stage; not this novelty claim** | Already covered by the calibration review; calibration and cancellation are separate problems. |
@@ -202,10 +205,10 @@ sequence-unaware cancellation capability.
 | Priority of dither removal | **Low** | Known-sequence and known-reference removal is established in papers and patents. |
 | Priority of blind multi-mismatch calibration | **Low** | 2023–2026 blind all-digital methods already cover it. |
 | Original capability: sequence-unaware cancellation | **Moderate** | No direct prior found for learning spacing, signs and channel profiles from a residual with no supplied sequence. |
-| Algorithmic method novelty | **Moderate–low** | Adjacent sparse deconvolution exists; the contribution is the constrained two-channel TI-ADC model, sign/profile learning and validation. |
+| Algorithmic method novelty | **Moderate–low** | Adjacent sparse deconvolution and periodic artifact removal exist; the contribution is the constrained two-channel TI-ADC model, sign/profile learning and validation. |
 | Identifiability/error-analysis potential | **Moderate–high** | Sign-decision error, profile error versus events, and gate trade-offs are not addressed by the checked sources. |
 | Measured whole-record evidence | **Not yet established** | Only pulse-region energy reduction exists; SNDR/SFDR/ENOB and tone preservation are missing. |
-| Priority confidence from current search | **Low–moderate** | 51 sources, 19 abstract-level, targeted not systematic, patents and adjacent literature not exhaustively searched. |
+| Priority confidence from current search | **Low–moderate** | 52 sources, 20 abstract-level, targeted not systematic, patents and adjacent literature not exhaustively searched. |
 
 **Overall:** with known-sequence cancellation and blind calibration occupying
 the obvious claims, the defensible novelty is a **narrow, capability-level
@@ -215,11 +218,11 @@ priority claim.
 
 ## 8. Search limitations
 
-- Search cut-off: 19 December 2026; 51 sources in the register (R01–R51).
+- Search cut-off: 19 December 2026; 52 sources in the register (R01–R52).
 - The cancellation-focused follow-up found no direct prior for sequence-unaware
   cancellation, but added only eight sources. It was targeted, not a systematic
   review; patent, non-English and forward-citation searches are not exhaustive.
-- Nineteen of the 51 entries are abstract-level checks. Full-text reading is
+- Twenty of the 52 entries are abstract-level checks. Full-text reading is
   still required, particularly for Tao et al. (2026), Shu and Song (2006) and
   the patent entries.
 - Some patents are cited from their public pages rather than from granted

@@ -7,7 +7,7 @@
 The search covers work available by 19 December 2026. R01–R30 follow the reading
 list on pp. 7–9 of the supplied *TIADC Literature Review*. R31–R36 extend it;
 R37–R43 were added by a calibration-focused follow-up search on 19 December
-2026; R44–R51 by a cancellation-focused follow-up on the same date. The
+2026; R44–R52 by a cancellation-focused follow-up on the same date. The
 identifiers stay fixed when LaTeX renumbers citations. Each linked name is the
 exact BibTeX key. A publication pair can describe one design.
 
@@ -30,19 +30,20 @@ A second follow-up on the same date reoriented the review toward dither
 cancellation. It searched *dither cancellation*, *dither removal*, *dither
 subtraction*, *self-cancelling dither*, *PN-dither subtraction*, *unknown
 dither sequence* and *template-free dither cancellation*, together with
-adjacent *blind sparse deconvolution* and *spike-train identification*.
-Eight sources (R44–R51) were added: five known-dither cancellation or
-reference-subtraction sources and three adjacent sparse-deconvolution methods.
+adjacent *blind sparse deconvolution*, *spike-train identification* and
+*periodic artifact removal*. Nine sources (R44–R52) were added: five
+known-dither cancellation or reference-subtraction sources and four adjacent
+artifact/sparse-pulse learning methods.
 
 **Text** means the relevant passage, equation or figure description was checked,
 including indexed excerpts. **Abstract** limits the claim to a public abstract.
 **Record** indicates bibliographic or chapter-level information. These levels
-describe access, not research quality. The 31 text checks, 19 abstract checks
+describe access, not research quality. The 31 text checks, 20 abstract checks
 and 1 record check include preprints, a thesis, books and patent applications.
-R37–R43 are all abstract-level checks; R49–R51 are abstract-level, and
+R37–R43 are all abstract-level checks; R49–R52 are abstract-level, and
 R44–R48 are text or indexed-excerpt checks.
 
-DOI metadata was checked against Crossref/OpenAlex for all 40 DOI-bearing
+DOI metadata was checked against Crossref/OpenAlex for all 41 DOI-bearing
 entries. Patent entries were checked on Google Patents; the remaining no-DOI
 sources have a public author copy, preprint, online chapter or proceedings
 record. The earliest entry is Welch (1967). R05 has appeared in *IEEE JSSC*
@@ -145,3 +146,4 @@ sequence.
 | R49 | [Ekanadham2011Blind](https://proceedings.neurips.cc/paper_files/paper/2011/hash/e0ec453e28e061cc58ac43f91dc2f3f0-Abstract.html) | Abstract | NeurIPS abstract | Blind sparse deconvolution jointly estimates a spike train and its waveforms. Adjacent signal-processing formulation; not two-channel TI-ADC, known tone, equal spacing, ±1 signs or cross-event validation. |
 | R50 | [Labat2006Sparse](https://doi.org/10.1109/ICASSP.2006.1660729) | Abstract | IEEE ICASSP abstract | Sparse blind deconvolution notes time-shift and scale ambiguities. Useful for identifiability framing; not ADC dither cancellation. |
 | R51 | [Chi2016Blind](https://doi.org/10.1109/JSTSP.2016.2543462) | Abstract | IEEE JSTSP abstract | Guaranteed blind sparse-spike deconvolution with a low-dimensional PSF model. Adjacent method; assumptions differ from sparse, equally spaced, signed pulses with a dominant tone. |
+| R52 | [DastinvanRijn2021PARRM](https://doi.org/10.1016/j.crmeth.2021.100010) | Abstract | Cell Reports Methods abstract | PARRM leverages the exact period of stimulation to construct and subtract a high-fidelity artifact template from neural recordings. Adjacent periodic-artifact removal; the period is known and the artifact repeats across cycles, unlike unknown-spacing, signed random-polarity pulses in a two-channel TI-ADC. |

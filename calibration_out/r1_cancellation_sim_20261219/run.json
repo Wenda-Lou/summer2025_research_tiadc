@@ -1,0 +1,37 @@
+{
+  "script": "checks/cancellation_sim.py",
+  "exe": "E:\\TIADC\\build\\cloud-7cee66d7-native\\adc_signal_replay.exe",
+  "trials_per_level": 20,
+  "seed": 20261219,
+  "n_samples": 1020,
+  "tone_hz": 199375000.0,
+  "fs_lane": 1300000000.0,
+  "fs_interleaved": 2600000000.0,
+  "conditions": {
+    "noise": [
+      0.25,
+      0.5,
+      1.0,
+      2.0,
+      4.0,
+      8.0
+    ],
+    "record": [
+      512,
+      640,
+      768,
+      896,
+      1020
+    ],
+    "period": [
+      13,
+      65,
+      130
+    ],
+    "gain_b": [
+      1.0,
+      1.08
+    ]
+  },
+  "note": "tone-to-residual is a full-record fundamental/fit-residual ratio, not formal SNDR"
+}
