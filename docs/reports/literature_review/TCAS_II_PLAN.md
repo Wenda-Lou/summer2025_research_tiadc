@@ -65,6 +65,10 @@ whole-record measured performance, not only pulse-region residual reduction.
 
 ## 3. Recommended Brief scope
 
+The title, claim and contribution list below are working hypotheses. Do not
+freeze a paper outline before the algorithm runs and the data exist; revise this
+scope against the measurements.
+
 **Working title:** *Sequence-Unaware Dither Cancellation for Two-Channel TI-ADCs
 With Shared-Pulse Dither*
 
@@ -181,14 +185,19 @@ Do not make a chip-level comparison where resolutions and inputs differ.
 - **Gate 5 (reviewer answers):** have a written answer to anticipated
   objections before submission.
 
-## 7. Revised work order and schedule
+## 7. Data-first work order and schedule
+
+Execution order is fixed: **run the algorithm and collect data first; use the
+data to settle the story; only then write the outline and paper.** A short
+experiment spec (what to run, what to log, how to compute metrics) is allowed
+and required; a paper outline is not.
 
 | Time | Work | Deliverable / gate |
 |---|---|---|
-| Week 1 | Lock title, claim and 5-page outline; audit output-stage code and tests; build output-specific simulation harness; derive sign/identifiability skeleton; finalize cancellation-focused source review | Claim/figure plan; ablation prototype; theory note |
-| Week 2 | Simulation sweep: event count, SNR, spacing/support, profile variation, tone separation; first board multi-frame measurement for whole-record SNDR/SFDR; known-sequence oracle | Gate 1: does the capability survive? First SNDR/SFDR table |
-| Week 3 | Board repeats/runs; independent validation; sign/profile ablations; pass-through/false-cancel boundary; refine algorithm if needed | Gate 2: measured package; Gate 3: analysis result |
-| Week 4 | Boundary Monte Carlo; final 3 figures + 1 table; write Method/Results; draft v1 | Draft v1 |
+| Week 1 | Audit output-stage code and tests; build output-only simulation harness; reproduce existing offline pulse-region numbers; start simulation sweep (SNR/event count; known-template-oracle vs learned); define CSV fields and metric definitions. No outline/paper writing. | Harness; baseline reproduction; first data table |
+| Week 2 | Complete simulation sweep; first board multi-frame measurement for whole-record SNDR/SFDR; known-sequence oracle; sign accuracy, profile error and pass-through | Gate 1: is there measurable whole-record benefit? First data package |
+| Week 3 | Board repeats/runs/corners; complete ablations and boundary; analyse data; decide whether the capability claim is supported and what the figure story is | Gate 2: measured package; story selected from data |
+| Week 4 | Only now write the outline (3 figures + 1 table) and Method/Results; draft 5-page Brief | Outline from data; Draft v1 |
 | Week 5 | Internal mock review; fix missing controls; compress to 4.5 pages; check IEEE format and last-column references | Submission-ready PDF |
 | Week 6–7 | Buffer for repeat measurements or delayed submission | Submit only if Gates 1–5 pass |
 
