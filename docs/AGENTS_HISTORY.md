@@ -4,6 +4,14 @@ Full pre-compaction AGENTS.md, kept verbatim: dated status notes, bench
 measurements and the long architecture rationale. The current, short agent
 guide is the root AGENTS.md. Add new dated notes here, not there.
 
+2026-12-19 R1 output-only simulation. See
+`calibration_out/r1_cancellation_sweeps_20261219/README.md` for 104,100
+production evaluations and the separate frequency-search diagnostic.
+At 199.375 MHz, 120 ADC codes gave 98.8–99.6% cancellation on the
+500-frame repeats per noise level. The production fit rejected every
+250 and 575 MHz frame in the 120-code sweep. Evaluating both frequency
+neighbours helped in a host-only copy. No firmware, bench or HOLD changes.
+
 2026-12-02 stale TI firmware on follow-up runs 141427 and 141658. Both console
 logs and a fresh COM5 status check lack `ti_output_cancel=1`; both logs show
 the old hard-coded `reason=ti-dither-only`. The latest same-frame replay

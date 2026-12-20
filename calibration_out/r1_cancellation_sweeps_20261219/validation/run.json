@@ -1,0 +1,57 @@
+{
+  "grid": "validation",
+  "cells": 37,
+  "trials_per_cell": 500,
+  "seed": 6825000,
+  "csv_crosschecks": 20,
+  "samples_per_lane": 1020,
+  "fs_lane_hz": 1300000000.0,
+  "period_per_lane": 65,
+  "tone_peak": 800.0,
+  "main_hz": 199375000.0,
+  "pulse_edge": 2.0,
+  "pulse_top": 2.0,
+  "peaks": [
+    0,
+    4,
+    6,
+    8,
+    10,
+    12,
+    16,
+    20,
+    24,
+    32,
+    48,
+    60,
+    80,
+    96,
+    120,
+    160,
+    600
+  ],
+  "sigmas": [
+    0.25,
+    0.5,
+    1,
+    2,
+    4,
+    8
+  ],
+  "frequency_mhz": [
+    199.375
+  ],
+  "frequency_peaks": [],
+  "python": "3.13.0",
+  "numpy": "2.5.5",
+  "compiler": "gcc (Rev4, Built by MSYS2 project) 16.2.0",
+  "source_sha256": {
+    "cancellation_sweeps.py": "8d929101c763b82472b735aa23f6e55fe1600c7ef58e5172596b1f2b52c44593",
+    "cancellation_sim.py": "031f8ec202fcdc3293ecea2c8a2c9c4b8302f4c13f06c0f7f68cedb158d70c25",
+    "cancellation_replay_bridge.c": "fd614f3c6eeb1fb39139909b20040d783892694c90972cb23998be3044e24ade",
+    "adc_calibration_loop.c": "0139b17c3dd8d3a6e32e7f08c49452fd108b078ff86f3e3432e5fb062b343044",
+    "adc_calibration_loop.h": "5cc9e3e254490fb45a2364023987c19e18a4ebcd0463ffcf2ef8a0d36d2eb184",
+    "adc_calibration_loop_blind.h": "bbf02be6a0744df1150f7af5393b48531f9d11e658c3906ae7d1d89bf4e570df",
+    "adc_calibration_loop_output.h": "26b014f39e3bb1d7b5d2371c3256073820871c9bc922bb71c62e34fbbe4a3995"
+  }
+}

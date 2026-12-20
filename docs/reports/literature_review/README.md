@@ -147,11 +147,12 @@ closed-loop updates and frozen HOLD separate.
   pulse-region reductions of 48.62/49.52 dB (A/B).
 - Project history records one fresh 600-frame board run whose frozen output
   was cancelled/validated with pulse-region reductions of 22.468/22.274 dB
-  ([AGENTS_HISTORY.md](../../AGENTS_HISTORY.md#L121-L129)). This is one board
+  ([AGENTS_HISTORY.md](../../AGENTS_HISTORY.md#L129-L137)). This is one board
   output frame; it is not a whole-record SNDR/SFDR measurement or independent
   tone metrology.
-- No whole-record dynamic performance table has yet been produced for the
-  sequence-unaware canceller. The existing calibration evidence (one board
+- The [R1 sweeps](../../../calibration_out/r1_cancellation_sweeps_20261219/README.md)
+  report simulated whole-record tone-to-residual ratios and rejection rates.
+  Measured interleaved SNDR and SFDR remain open. The calibration evidence (one board
   corner with 400 accepted HOLD frames) is separate and also limited: HOLD is
   scored by the same estimator.
 
