@@ -1,0 +1,210 @@
+% Include with \input{related_work} and use references.bib in the parent document.
+\section{Related work}
+\label{sec:ti-related-work}
+
+In a two-channel time-interleaved analog-to-digital converter (TI-ADC),
+the two channels nominally sample the same input half a channel period
+apart. A residual timing error changes the phase of a sinusoidal component
+in proportion to its frequency. A gain error changes its amplitude.
+Both can produce an image at the same frequency in the interleaved
+output~\cite{Xu2026Digital}. An image measurement can therefore show
+that correction helped without identifying which mismatch changed.
+
+\subsection{What information does calibration require?}
+
+Gu et al.\ group timing calibration methods by the source of the timing
+information, distinguishing autocorrelation, a reference channel and a
+reference signal~\cite{Gu2025Review}. This distinction matters for an
+injected signal. The source can generate a particular pulse sequence
+even when the digital estimator has no copy of that sequence.
+
+A reference converter provides a sample against which each channel can
+be compared. Murmann and El-Chammas use cross-correlation with samples
+from an additional converter to adjust the channel timing
+\cite{Murmann2011SampTA,ElChammas2011Flash}. Tao et al.\ use a reference
+comparator and select samples near zero crossings~\cite{Tao2022Windowing}.
+Both designs obtain timing information through an additional sampling
+path. An alternative is to introduce a known feature at the common input.
+For example, Liu et al.\ inject a test tone at half the aggregate
+sampling rate of a two-channel converter~\cite{Liu2017Semiblind}, and
+Baran uses calibration signals to estimate mismatches in a
+spectrum-monitoring receiver~\cite{Baran2022Monitoring}. A supplied
+calibration signal can also be sampled directly by the channels in a
+calibration mode: Xu et al.\ alternate a user-provided signal onto all
+channels and estimate offset, gain and timing independently of the
+input~\cite{Xu2025SignalIndependent}. Chung et al.\ inject a DC-coupled
+current-mode global dither for signal-independent background gain and
+offset calibration~\cite{Chung2026GlobalDither}. These designs supply a
+known calibration waveform or restrict which errors it addresses; they
+do not estimate all three errors from one unknown shared pulse train.
+
+Pulse injection also has a substantial history. Ali describes sampling
+the flat portion and the edges of random pulses to expose gain, timing
+and bandwidth mismatch. Each channel output is correlated with the
+injected value~\cite{Ali2013Pulses}. Su et al.\ use a randomized ramp
+for timing calibration~\cite{Su2022Ramp}. In a four-channel, 12-GS/s
+converter, Cao et al.\ inject a globally shared ramp and pulse.
+Correlation with the ramp provides the timing error. Pulse correlation
+and sample means provide gain and offset information,
+respectively~\cite{Cao2024ISSCC,Cao2024JSSC}. Tao et al.\ recover a
+dithered clock component from each channel by correlating the digitized
+output with the pseudorandom sequence that controls the injection
+polarity~\cite{Tao2024ISSCC}. Their journal article also describes
+single-tap dither removal~\cite{Tao2026JSSC}. In a related digital-mixing
+loop, Tao et al.\ use a PRBS dither to extend the input bandwidth and
+guarantee convergence~\cite{Tao2024ISCAS}. Zhang et al.\ add a
+differ-based dither injection to a signal-independent background timing
+calibration in a 20-GS/s TI-SAR ADC~\cite{Zhang2024DitherCICC}.
+Recovering an injected component and preserving the signal after its
+removal are separate measurement problems.
+
+Dither also appears in pipelined ADCs, where a known PN sequence drives
+interstage gain adaptation or linearity correction
+\cite{Wang2026Pipeline,Xu2026Pipeline}. Those designs target different
+error sources and are implementation context rather than TI mismatch
+baselines.
+
+\subsection{Estimating mismatch from the channel outputs}
+
+Blind methods exploit constraints on the input or its sampled images.
+Elbornsson et al.\ study timing estimation for band-limited inputs and
+distinguish the performance of a blind estimator from a bound derived
+with a known input~\cite{Elbornsson2005Blind}. Divi and Wornell show
+why the location of spectral replicas matters. A timing error can be
+difficult to identify if the resulting replicas remain inside the
+occupied band~\cite{Divi2009Blind}. Vogel estimates small timing errors
+from a spectral region left vacant by an oversampled, band-limited
+input~\cite{Vogel2006Frequency}. Yang et al.\ average adjacent-channel
+products after offset and gain adjustment to guide timing correction
+\cite{Yang2015Statistics}. Sahoo and Manganaro derive correlation-based
+two-channel timing estimators for sinusoidal and wide-sense stationary
+band-pass inputs~\cite{Sahoo2026Correlations}. These methods rely on
+input statistics or spectral support; they do not supply a deliberate
+pulse excitation.
+
+A controlled broadband input can also support calibration without a
+sample-by-sample reference. Garc\'ia et al.\ use wideband Gaussian noise
+to match channel means and variances. They then use band-pass noise
+and minimize image power in the interleaved spectrum to adjust
+delay~\cite{Garcia2012Spectrometer}. Their procedure changes the
+excitation between measurements. This raises a practical question for
+a two-channel converter. Can one shared pulse train provide enough
+information for all three estimates within the same short record?
+
+Several frequency-domain methods address parts of this question.
+Guo et al.\ estimate gain and timing from the magnitude ratio and phase
+difference of individual channel transforms at a known test
+frequency~\cite{Guo2014DFT}. Sun et al.\ construct orthogonal components
+at mismatch frequencies and adapt their coefficients to suppress
+spurs~\cite{Sun2023Orthogonal}. Zhi et al.\ use the distribution of
+power between two spectral bands to guide sequential correction of
+offset, gain and timing errors~\cite{Zhi2024Spectrum}. Xu et al.\ use
+frequency-domain image characteristics to correct gain and skew
+\cite{Xu2026Digital}. These methods already address multiple mismatches
+without a known calibration waveform. A comparison must distinguish
+convergence of correction coefficients from the accuracy of a physical
+delay estimate.
+
+More recent all-digital methods target all three mismatches together.
+Zhang et al.\ restore channel-wise statistical symmetry in mean, power
+and derivative correlation with a first-order jet model, without a
+reference ADC, pilot tone or known input waveform~\cite{Zhang2026SRJET}.
+Yu et al.\ construct pseudo-aliasing error information with Hadamard-like
+orthogonal symbol modulation and integrate offset, gain and timing
+adaptation in a unified background loop~\cite{Yu2026Statistical}.
+Wang et al.\ include polynomial nonlinearity and inter-channel mismatch
+in a spectral-aware all-digital background calibration
+\cite{Wang2026SpectralAware}. These are the closest challenge to a broad
+claim of novelty for blind three-error calibration. Their observables
+are statistics or aliasing features of the channel outputs, not a single
+shared pulse excitation whose sequence is withheld. A comparison must
+keep the observations separate from the correction targets and use the
+same error metrics.
+
+Chen and Blum distinguish unknown waveform samples from a known pulse
+shape with unknown complex amplitudes in a passive-radar setting
+\cite{Chen2018Unknown}. Their distinction motivates separating which
+pulse information is withheld when the value of the polarity sequence is
+tested.
+
+\subsection{Relative delay from a shared excitation}
+
+Phase regression provides a way to estimate relative delay from
+two noisy observations~\cite{Piersol1981Phase,Faerman2022Phase}.
+Coherence weighting and generalized correlation require multiple
+segments or independent observations~\cite{Carter1987Coherence,Welch1967Averaging}.
+Holm and Ottesen analyse bias from misalignment and non-white spectra in
+windowed cross-spectra~\cite{Holm1986Bias}, while Weinstein and Weiss
+separate ambiguity from local-error regimes~\cite{Weinstein1984Limits}.
+These results make clear that variance and bias for a selected-bin,
+finite-record fit are separate questions.
+
+Let $F_s$ denote the sampling rate of each channel and let
+$\epsilon$ denote the residual sampling delay of B relative to A.
+For an unaliased common input with matched path shapes, the ideal
+cross-spectrum $Y_B(f)Y_A^*(f)$ has phase
+$2\pi f[1/(2F_s)+\epsilon]$ when B samples later and the Fourier
+transform uses a negative exponential. The common input phase cancels.
+The input power still determines which frequencies provide useful
+information. A linear phase difference between analog paths also
+contributes to the slope, so the inferred delay includes path mismatch
+\cite{DeTeyou2015Bandwidth}. Zero padding only interpolates the frequency
+grid and does not add observation time~\cite{Smith2007DFT}; window choice
+trades leakage against resolution~\cite{Harris1978Windows}. The pulse
+polarity and spacing also shape the excitation spectrum: a finite repeated
+balanced code leaves a line grid even when polarity is randomized
+\cite{Nakache2006UWB}. Changing spacing at fixed peak amplitude changes
+mean power, so RMS power, peak headroom and spectral allocation must be
+compared separately~\cite{Pintelon2012Excitation}.
+
+This work considers two channels driven by a shared, band-limited
+pulse train. The feedback estimator uses the channel means, a ratio of
+spectral energies and a weighted fit to the cross-spectral phase after
+removing the nominal half-period. It receives the channel sample rate
+and sampling mode. It receives no pulse template, event schedule or
+polarity sequence. A dominant narrowband component can be excluded
+from the spectral fit. The estimator rejects records with insufficient
+broadband excitation. A separate output stage estimates the pulse
+pattern on a fresh record with the calibration coefficients frozen.
+
+The open question is how much observation time this arrangement
+requires for a specified error and acceptance rate. Short records
+couple pulse placement to window leakage and to the frequencies
+retained by the estimator~\cite{Holm1986Bias,Harris1978Windows}.
+Changing pulse spacing at fixed peak amplitude also changes the
+injected power. A useful comparison therefore holds total observation
+time and input dither power fixed, varies record length and pulse
+spacing, and separates the value of knowing the pulse polarities from
+the value of knowing the pulse shape and timing.
+
+\subsection{Research gap and contributions}
+
+The reviewed work establishes the individual ingredients: random pulse
+injection and correlation with known stimulus values; global dither for
+one or more mismatches; blind all-digital joint calibration from output
+statistics; and cross-spectral phase regression for delay. It does not
+establish the accuracy--observation-time--injected-power trade-off of the
+following arrangement. One shared band-limited pulse train excites the
+common input. The digital estimator receives only the two channel records,
+the channel sample rate and the nominal sampling mode. It receives no
+pulse template, event schedule, polarity sequence, tone frequency or
+reference converter, and it uses the same record for offset, gain and
+effective delay. The search found no direct study of this arrangement or
+of the boundary at which the restricted estimator fails and a template or
+external anchor is required.
+
+The intended contributions are therefore:
+\begin{enumerate}
+\item a two-channel estimator that obtains relative offset, gain and
+  effective delay from one pair of channel records under a shared pulse
+  train, without a digital replica of the pulse sequence;
+\item a quantitative account, with a measured region of validity and
+  failure boundary, of the observation time and injected power required
+  to meet a declared error and acceptance rate;
+\item a conditional evaluation of dither removal on a separate frozen
+  snapshot, including pass-through, amplitude and phase error, and
+  whole-record dynamic performance.
+\end{enumerate}
+These are characterisation claims. Priority over pulse injection,
+global dither, blind three-error calibration or cross-spectral delay
+estimation is not claimed.
