@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TI-ADC 校准讨论 · 白板讲解与答问</title>
+<style>
+@page{size:A4;margin:0}
+*{box-sizing:border-box}
+body{margin:0;background:#e8eef1;color:#243f52;font:10.3pt/1.59 "Microsoft YaHei","Segoe UI",sans-serif}
+nav{display:flex;justify-content:center;gap:20px;align-items:center;position:sticky;top:0;z-index:1;background:#102f44;padding:10px}
+nav a,button{color:white;font-size:10pt;text-decoration:none}
+button{background:#006e67;padding:5px 14px;border:0;cursor:pointer;font-family:inherit}
+section{width:210mm;min-height:296mm;padding:13mm 15mm 12mm;background:white;margin:16px auto;break-after:page;scroll-margin-top:58px}
+section:last-of-type{break-after:auto}
+header{display:flex;justify-content:space-between;color:#006e67;font:bold 9pt "Segoe UI","Microsoft YaHei";letter-spacing:.55pt;border-bottom:2px solid #00756c;padding-bottom:10px}
+h1,h2,b,strong{color:#102e44}
+h1{font-size:20pt;letter-spacing:-.3pt;margin:13px 0;line-height:1.35}
+h2{margin:17px 0 5px;font-size:12.4pt} p{margin:6px 0}
+blockquote,.eq,.calc{background:#edf6f4;border-left:3px solid #00776b;padding:9px 13px;margin:10px 0;color:#173f46}
+blockquote{font:italic 11.2pt/1.48 Georgia,serif}
+.eq{font:10.7pt/1.65 "Segoe UI","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums;background:#f1f5fa;border-left-color:#285c97}
+table{border-spacing:0;border-collapse:collapse;width:100%;margin:8px 0 10px;font-size:9.65pt;line-height:1.52}
+th{background:#17384e;color:white;padding:5px 9px;text-align:left}
+td{vertical-align:top;padding:6px 9px;border-bottom:1px solid #d5e2e8}
+tbody tr:nth-child(odd){background:#f2f6f8}
+td:first-child{white-space:nowrap;color:#155a60;font-weight:bold}
+small,footer{font-size:8.8pt;color:#4e6773}
+footer{border-top:1px solid #cddce2;padding-top:8px;margin-top:15px}
+code{font:9.6pt Consolas,monospace;color:#1b526c}
+a{color:#275b96}
+nav a{color:white}
+strong{color:#006e67}
+label{margin-right:15px;display:inline-block}
+input,select{font:inherit;color:#0e3346;padding:0 5px;background:white;border:1px solid #99bbb9;width:64px}
+#moves{font-weight:bold;color:#005f57;margin:5px 0}
+@media(max-width:810px){section{width:100%;min-height:0;padding:20px 5%}nav{gap:9px;flex-wrap:wrap}td,th{padding:5px}table{font-size:9.25pt}}
+@media print{nav{display:none}body{background:white;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+section{margin:0;width:210mm;min-height:0;padding:13mm 15mm 12mm}input,select{appearance:none;border:none;background:none;width:auto;padding:0}input{width:64px}input::-webkit-inner-spin-button{display:none}button,.screen{display:none}}
+</style>
+<nav><a href="#model">1 开场与模型</a><a href="#estimate">2 推导</a><a href="#control">3 参数与控制</a><a href="#evidence">4 结果与答问</a><button onclick="window.print()">打印</button></nav>
+<section id="model">
+<header><span>TI-ADC　/　个人白板讲稿</span><span>开场与信号模型　　01 / 04</span></header>
+<h1>先说清楚，什么算校准完成？</h1>
+<blockquote>“I’ll first show how we estimate the three relative mismatches from the same two records. Then I’ll explain why timing currently takes the most frames, and what we can shorten while keeping the same validation criteria.”</blockquote>
+<p>建议用 15 分钟讲完主线，余下时间现场推导。左边画两通道和时钟，中间写估计与更新，右边保留给收敛曲线。先请教授确认要优化的是有效更新次数、采集帧数，还是含硬件操作的总时间。</p>
+<h2>第一笔　画两路采样和反馈</h2>
+<div class="eq">共同输入 u(t) = 有效信号 + 宽带脉冲 d(t)　→　模拟路径 A、B　→　两路 ADC<br>
+采集和解帧　→　应用当前系数　→　频谱估计　→　质量检查　→　更新系数或延迟码<br>
+PRE 观察初始误差　→　TRAIN 允许更新　→　冻结　→　HOLD 用新采集帧验证</div>
+<p>板上校准只依靠采样中共同的 dither 激励。数字反馈不接收脉冲模板、事件时刻、符号序列、参考 ADC 或输入频率。即使同一个处理器控制 DAC，这条反馈路径仍然成立。会后若讨论消除算法，说明它只处理单独冻结的快照，不影响训练和 HOLD。</p>
+<h2>第二笔　写时间轴，再写模型</h2>
+<div class="eq">x<sub>A</sub>[n] = g<sub>A</sub> u(nT) + o<sub>A</sub> + η<sub>A</sub>[n]　　　x<sub>B</sub>[n] = g<sub>B</sub> u(nT + hT + τ) + o<sub>B</sub> + η<sub>B</sub>[n]<br>
+T = 1 / (1.3 GS/s) = 769.23 ps　　　h = 0（并行）或 ½（交织）　　　τ &gt; 0 表示 B 更晚</div>
+<p>在交织模式，B 应该晚 384.62 ps。如果实测总间隔是 404.62 ps，需要修正的只是多出的 20 ps。两路合起来是 2.6 GS/s，计算每路 FFT 和相对延迟时仍用 1.3 GS/s。两路响应要足够相似，通道间额外的频率相关相移会混入有效延迟。</p>
+<h2>第三笔　为什么有时说 512，有时说 1,024？</h2>
+<table><thead><tr><th>环节</th><th>可以在白板上算出来的数值</th></tr></thead><tbody>
+<tr><td>实际板上路径</td><td>传入 4,095 bytes，取完整 16-bit 字得到 2,047 个字。DMA 每 8 个字含 4 个 A 和 4 个 B，去掉 0–7 个起始字后都剩 255 整组，即每路 1,020 点。</td></tr>
+<tr><td>解帧和 FFT</td><td>并行用绝对相关性与半组滞后检查，交织按扣除半周期后的相位残差选有效旋转和极性。取不超过有效长度的最大 2 的幂，板上用前 512 点。仿真 4,096 bytes 且旋转为 0 时可有 1,024 点。</td></tr>
+<tr><td>频率间隔</td><td>1.3 GHz / 512 ≈ 2.539 MHz，1,024 点为 1.270 MHz。补零只改变频率采样网格。公平比较要采集足量真实样本，并同时报告计算成本和估计波动。</td></tr>
+</tbody></table>
+<p><b>波形和幅度怎么解释？</b>　共享脉冲给多处频点提供激励。p130 向量用上升、平台、下降各 4 个 DAC 样本，合计 6 个每路 ADC 采样周期，占空比约 9.2%。提高幅度通常有利于估计，却会挤占有效信号余量。选择前要核对 ADC 端实测幅度、削顶次数和 HOLD 误差。</p>
+<footer>这一页讲约 3 分钟。先把 h 和 τ 区分开，再推导相位。板上交织需要单独验证半周期关系，时钟比为 2 不能证明已经交织。</footer>
+</section>
+<section id="estimate">
+<header><span>TI-ADC　/　个人白板讲稿</span><span>估计器推导　　02 / 04</span></header>
+<h1>从同一对频谱得到三个相对误差</h1>
+<blockquote>“Both channels observe the same broadband input. We use the magnitude ratio for gain, the gain-adjusted means for offset, and the slope of the cross-spectrum phase for residual delay.”</blockquote>
+<h2>1　先校正，再看残差</h2>
+<div class="eq">y<sub>i</sub>[n] = c<sub>i</sub> (x<sub>i</sub>[n] − b<sub>i</sub>)　　 m<sub>i</sub> = mean(y<sub>i</sub>)　　 Y<sub>i</sub>[k] = FFT{w[n] (y<sub>i</sub>[n] − m<sub>i</sub>)}<br>
+q<sub>k</sub> = |Y<sub>A</sub>[k]| |Y<sub>B</sub>[k]|　　 ω<sub>k</sub> = 2πk/N　　 i ∈ {A, B}</div>
+<p>b 是当前减去的输入域 offset，c 是乘法增益校正，和物理误差 o、g 分开写。m 用同一 FFT 窗内、加窗前的 N 个样本。共同输入频谱在两路比值里近似消去，能辨识的是相对误差。共同的增益、时间原点和输入 DC 不能由两路独立确定。</p>
+<h2>2　为什么要挑频点？</h2>
+<p>先用 Hann，扫描 k = 2 到 floor(2N/5) − 1。若最大 q 超过总和的 10%，改用四项 Blackman–Harris 窗再算一次，排除谱峰及两边各 6 个 bin，避免强单音泄漏支配估计。保留 q 不低于剩余峰值 1% 的频点。单个强正弦不能替代足够的宽带激励。</p>
+<p>要求至少 8 个频点，N<sub>eff</sub> = (Σq)²/Σq² ≥ 4。若所有权重都一样，N<sub>eff</sub> 就是点数。若几乎只有一个频点有能量，它趋近 1。两路归一化频谱能量各需 ≥ 4，默认加权相位 RMS ≤ 0.15 rad。另查饱和、增益比和 skew 范围。阈值是现有保护设置，需用通过率与错误更新率验证。</p>
+<h2>3　为什么 offset 要先除掉增益影响？</h2>
+<div class="eq">G<sub>i</sub> = √(Σ |Y<sub>i</sub>[k]|²)　　 r = G<sub>B</sub>/G<sub>A</sub>　　 d = m<sub>B</sub> − r m<sub>A</sub><br>
+e<sub>A</sub> = −d/(2r)　　 e<sub>B</sub> = d/2　　 e<sub>B</sub> − r e<sub>A</sub> = d</div>
+<p>若 m<sub>A</sub> = 100、m<sub>B</sub> = 114、r = 1.10，直接相减是 14，其中 10 来自增益比例。校正后 d = 4，分给 A、B 的残差分别约 −1.82 和 +2。程序报告的 offset mismatch 是 e<sub>B</sub> − e<sub>A</sub>，此例约 3.82 codes。有限窗边缘和非同步脉冲会让样本均值偏移。</p>
+<h2>4　为什么相位的斜率就是时间差？</h2>
+<div class="eq">φ<sub>k</sub> = wrap(arg(Y<sub>B</sub>Y<sub>A</sub>*) − hω<sub>k</sub>) ≈ ω<sub>k</sub> δ　　 δ = τ/T<br>
+J(δ) = Σ q<sub>k</sub> (φ<sub>k</sub> − ω<sub>k</sub>δ)²　　 dJ/dδ = −2 Σ q<sub>k</sub>ω<sub>k</sub>(φ<sub>k</sub> − ω<sub>k</sub>δ) = 0<br>
+δ̂ = Σ q<sub>k</sub>ω<sub>k</sub>φ<sub>k</sub> / Σ q<sub>k</sub>ω<sub>k</sub>²　　 τ̂ = Tδ̂</div>
+<p>更晚采样的正弦相位更大，所以用 B 乘 A 的共轭。拟合强制过原点。以 200 MHz、+20 ps 举例，多出的相位是 2π × 200 MHz × 20 ps ≈ 0.0251 rad。相位残差大时拒绝这一帧。</p>
+<footer>这一页讲约 4 分钟。频谱权重用于筛选和相位拟合。增益在保留的频点上直接做能量比，不再乘一次 q。</footer>
+</section><section id="control">
+<header><span>TI-ADC　/　个人白板讲稿</span><span>更新、参数与停止　　03 / 04</span></header>
+<h1>每帧能更新什么，一批能调整什么？</h1>
+<blockquote>“One frame gives an offset and gain update. Timing needs enough accepted frames to justify a physical clock adjustment. A batch of twenty can make at most one delay-code move.”</blockquote>
+<h2>偏置和增益每个有效帧更新一次</h2>
+<div class="eq">b<sub>i</sub> ← b<sub>i</sub> + μ<sub>o</sub> e<sub>i</sub>/c<sub>i</sub>　　 Ḡ = (G<sub>A</sub> + G<sub>B</sub>)/2　　 c<sub>i</sub> ← c<sub>i</sub> [1 + μ<sub>g</sub> (Ḡ/G<sub>i</sub> − 1)]</div>
+<p>e 在校正后的输出域，除以 c 再更新输入域的 b。若 B 偏大，Ḡ/G<sub>B</sub> &lt; 1，B 的乘数减少。两路都向共同的幅值靠近。设置 μ<sub>o</sub> = μ<sub>g</sub> = 0.35。单变量、无噪声、小误差近似下，每帧保留 0.65 倍误差，0.65¹¹ ≈ 0.009。噪声、通道耦合、拒帧和时钟调整都会改变实际收敛时间。</p>
+<h2>时偏走物理时钟控制路径</h2>
+<p>默认攒 20 个接受帧。通过对齐和有限值检查后，围绕中位数筛选，保留距离 ≤ 6 × 1.4826 × MAD + 1.5 ps 的值。保留比例至少 40% 才考虑调整。时偏误差为保留均值减目标值，交织时目标相位已扣除。</p>
+<div class="eq">若 |E| &lt; 10 ps，保持不动。否则 Δcode = clip(round(−E/s), −1, +1)，还需检查码边界。<br>
+例　E = +38.2 ps，模拟步长 s = 19.1 ps/code。计算得到 −2，限幅后只移动 −1 code。</div>
+<p>10 ps 接近模拟步长的一半 9.55 ps，可减少零点附近往返调节。板上每码延时随位置变化，历史数据在中性点附近约 7 ps，在部分工作点约 19 ps。移动要检查硬件返回和方向。反向变化需同时超过方向容差与不确定度门限才锁停，写入失败直接停。板上不采用逐帧 μ<sub>skew</sub> 积分。</p>
+<div class="calc">
+<b>白板小算例　理想情况下要等多少帧？</b>
+<p><label>初始 |E| <input id="err" aria-label="初始绝对时偏 ps" type="number" min="0" max="300" step=".1" value="187.3"> ps</label>
+<label>每批 <select id="batch" aria-label="批量"><option>20</option><option>10</option><option>5</option></select> 帧</label>
+<button class="screen" onclick="resetValues()">恢复示例</button></p>
+<p id="moves">10 次移动 × 20 帧 = 200 帧，剩余 |E| 约 3.7 ps。</p>
+<small>固定 19.1 ps/code，假定方向正确、无拒帧、每批都能移动。这里只算最后一次移动，不含确认、冻结、HOLD 和硬件等待。<span class="screen">修改数字可以现场演示。</span></small>
+</div>
+<h2>冻结与通过条件</h2>
+<p>联合测试只在 TRAIN 的最后 min(100, floor(TRAIN/2)) 次尝试中累计同一延迟码下的合格帧。移动就清零并跳过移动帧。取更新前的 b<sub>i</sub> + e<sub>i</sub>/c<sub>i</sub> 和 ln r + ln c<sub>A</sub> − ln c<sub>B</sub> 的均值。至少有 20 帧、末帧有效且无故障才提交。前者给冻结偏置，后者记为 ℓ。保持共同增益 C = √(c<sub>A</sub>c<sub>B</sub>)，设置 c<sub>A</sub> = C exp(ℓ/2)，c<sub>B</sub> = C exp(−ℓ/2)。这样可以消除反馈已施加的系数对估计的影响。</p>
+<p>主机套件三轴都要满足 |均值| + 1.96 × SE ≤ 限值，依次为 0.5 code、1,000 ppm、10 ps，还需 HOLD 有效率 ≥ 80%、状态和时钟冻结、路由一致等。HOLD 使用新帧，但仍用同一估计器，无法独立测定绝对精度。</p>
+<footer>这一页讲约 4 分钟。尝试帧、接受帧、实际移动次数、稳定帧位置和总耗时要分别计数。硬件调延迟会引入链路恢复开销。</footer>
+</section>
+<section id="evidence">
+<header><span>TI-ADC　/　个人白板讲稿</span><span>结果、答问与决策　　04 / 04</span></header>
+<h1>把初步结果说准确，留下可验证的问题</h1>
+<blockquote>“With a smaller batch, the last clock move occurred earlier. We still need a stopping rule that preserves the frozen result. I’d like to compare an adaptive rule against the best fixed batch under the same HOLD criteria.”</blockquote>
+<h2>先在白板右侧画 20、10、5 三行</h2>
+<table><thead><tr><th>每批接受帧</th><th>并行最后移动</th><th>并行三轴稳定</th><th>三轴检查</th><th>交织最后移动</th></tr></thead><tbody>
+<tr><td>20</td><td>200</td><td>205</td><td>45 / 45</td><td>80</td></tr>
+<tr><td>10</td><td>100</td><td>107</td><td>45 / 45</td><td>40</td></tr>
+<tr><td>5</td><td>50</td><td>60</td><td>45 / 45</td><td>20</td></tr>
+</tbody></table>
+<p><b>并行模型。</b>8 个失配组合及中心点各跑 5 个种子，输入为单音加脉冲。各组 600 TRAIN + 100 HOLD。稳定位置是三轴模拟真值的 20 帧滑动均值从此都在限内的最早帧，表列最慢结果。原测试索引从 0 开始，所以日志 204 表示第 205 帧。205 → 107 提前约 48%，训练预算没有自动缩短。</p>
+<p><b>缩短预算。</b>同样 240 帧 TRAIN，批量 20 只有 5/45 满足完整回归判据，批量 10 有 45/45 满足。前者另 40 组没有在最后 100 帧训练尾段前稳定，尽管 HOLD 数值仍然合格。不能把这一项说成 40 次 HOLD 失败。</p>
+<p><b>交织模型。</b>纯 dither，初始 ±78 ps，各 5 个种子，每个批量 10 组。在相同 180 帧训练后直接冻结最后的系数，各批量都仅 6/10 通过，4 组 offset 超限。用稳定尾段均值后各为 10/10。训练 120 帧配合尾段均值也各为 10/10。这里按 40 帧 HOLD 的均值及原生检查评分，不能换算成板上通过率。</p>
+<p><b>已有板测。</b>12 月 2 日一个 TI 工作点，TRAIN 600，HOLD 400。冻结后的三项评分约 0.201 code、620 ppm、7.04 ps。只支持该点的可行性，尚未上板比较新批量。</p>
+<h2>教授最可能追问</h2>
+<p><strong>Why not always use five frames?</strong>　当前模拟里 5 最快。独立同方差近似下，B 从 20 降到 5，均值标准误约为原来两倍。需在低信噪比、漂移和非均匀码步下比较误移动、震荡与失败。若固定 5 已经足够好，就没有理由增加自适应复杂度。</p>
+<p><strong>Why p130?</strong>　DAC 每 130 点一个脉冲，对应 65 个 ADC 样本。p26、p130、p260 各对应 100、20、10 MHz 的事件率。密度改变激励能量、信号干扰和可用频点。p130 是当前基准，尚未证明最优。实际 DAC 向量峰值 32767 和 ADC 接收码不可直接互换。</p>
+<p><strong>How would you stop online?</strong>　先提出待验证的方案。时偏远离死区且方向可信时用短批，接近死区时延长观测。三轴在多个不重叠窗口内稳定、同码尾段足够，再冻结并用新 HOLD 验收。重复查看窗口会改变误报率，需用独立运行标定。不能用未来数据在线判断。</p>
+<p><strong>What could be new?</strong>　简单缩短批量只是对照实验。可研究如何利用误差不确定度和局部时钟步长，决定继续观察、移动一档还是冻结。在相同通过率和精度要求下，与最好的固定批量比较。是否构成论文贡献还要另查文献。</p>
+<footer>建议收尾提问　“Should we use time to a validated frozen state as the primary metric and report the number of clock writes separately?”　同时记录尝试帧、有效帧、拒绝率、总耗时中位数和第 95 百分位。</footer>
+</section>
+<script>
+const errorBox=document.getElementById('err'), batchBox=document.getElementById('batch');
+function showMoves(){
+ let error=errorBox.valueAsNumber;
+ const b=Number(batchBox.value);
+ const target=document.getElementById('moves');
+ if(!Number.isFinite(error)||error<0||error>300){target.textContent='请输入 0 到 300 ps 的误差。';return}
+ let count=0;
+ while(Math.abs(error)>=10 && count<24){error-=Math.sign(error)*19.1;count++}
+ target.textContent=count+' 次移动 × '+b+' 帧 = '+(count*b)+' 帧，剩余 |E| 约 '+Math.abs(error).toFixed(1)+' ps。';
+}
+function resetValues(){errorBox.value='187.3';batchBox.value='20';showMoves()}
+errorBox.addEventListener('input',showMoves);batchBox.addEventListener('change',showMoves);showMoves()
+</script></html>

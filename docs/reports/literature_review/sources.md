@@ -38,10 +38,10 @@ artifact/sparse-pulse learning methods.
 **Text** means the relevant passage, equation or figure description was checked,
 including indexed excerpts. **Abstract** limits the claim to a public abstract.
 **Record** indicates bibliographic or chapter-level information. These levels
-describe access, not research quality. The 31 text checks, 20 abstract checks
+describe the material inspected. The 32 text checks, 19 abstract checks
 and 1 record check include preprints, a thesis, books and patent applications.
-R37–R43 are all abstract-level checks; R49–R52 are abstract-level, and
-R44–R48 are text or indexed-excerpt checks.
+R37–R43 and R49–R51 are abstract checks. R44–R48 are text or indexed-excerpt
+checks. The R52 methods section was checked on 20 December 2026.
 
 DOI metadata was checked against Crossref/OpenAlex for all 41 DOI-bearing
 entries. Patent entries were checked on Google Patents; the remaining no-DOI
@@ -132,7 +132,8 @@ an abstract-level check.
 A second follow-up on the same date reoriented the review from calibration to
 dither cancellation. R44–R48 are known-dither cancellation or reference-
 subtraction sources (a pipeline-ADC paper and patents); R49–R51 are adjacent
-blind sparse-deconvolution methods. None is a direct prior for learning event
+blind sparse-deconvolution methods. R52 covers periodic artifact removal.
+None of the passages reviewed describes learning event
 spacing, signs and per-channel profiles from a residual with no supplied
 sequence.
 
@@ -143,7 +144,7 @@ sequence.
 | R46 | [Speir2017DitherPatent](https://patents.google.com/patent/US9654133B2/en) | Text | Google Patents page and indexed dither-subtraction passage | Dither subtraction in ADC calibration; notes that actual analog dither may not be precisely known and is measured/calibrated before subtraction. The sequence and timing are still known; examples mention TI sub-ADCs. |
 | R47 | [Gupta2024TIADCPatent](https://patents.google.com/patent/US20240137034A1/en) | Text | Google Patents: definitions and FIGS. 4–14 | TI-ADC skew correction adds known digital multi-tone reference signals and subtracts their digital replica at the output. Demonstrates known-reference subtraction in a TI-ADC; not unknown-sequence pulse cancellation. |
 | R48 | [US2025DitherPatent](https://patents.google.com/patent/US20250219652A1/en) | Text | Google Patents page and indexed dither-removal passage | Recent TI patent application describes dither-removal circuitry using a known dither signal. Shows continuing industrial activity in known-dither cancellation; no unknown-sequence learning. |
-| R49 | [Ekanadham2011Blind](https://proceedings.neurips.cc/paper_files/paper/2011/hash/e0ec453e28e061cc58ac43f91dc2f3f0-Abstract.html) | Abstract | NeurIPS abstract | Blind sparse deconvolution jointly estimates a spike train and its waveforms. Adjacent signal-processing formulation; not two-channel TI-ADC, known tone, equal spacing, ±1 signs or cross-event validation. |
+| R49 | [Ekanadham2011Blind](https://proceedings.neurips.cc/paper_files/paper/2011/hash/e0ec453e28e061cc58ac43f91dc2f3f0-Abstract.html) | Abstract | NeurIPS abstract | Blind sparse deconvolution jointly estimates a spike train and its waveforms. Our setting adds two lanes, a dominant tone of unknown frequency, equal spacing, ±1 signs and cross-event checks. |
 | R50 | [Labat2006Sparse](https://doi.org/10.1109/ICASSP.2006.1660729) | Abstract | IEEE ICASSP abstract | Sparse blind deconvolution notes time-shift and scale ambiguities. Useful for identifiability framing; not ADC dither cancellation. |
 | R51 | [Chi2016Blind](https://doi.org/10.1109/JSTSP.2016.2543462) | Abstract | IEEE JSTSP abstract | Guaranteed blind sparse-spike deconvolution with a low-dimensional PSF model. Adjacent method; assumptions differ from sparse, equally spaced, signed pulses with a dominant tone. |
-| R52 | [DastinvanRijn2021PARRM](https://doi.org/10.1016/j.crmeth.2021.100010) | Abstract | Cell Reports Methods abstract | PARRM leverages the exact period of stimulation to construct and subtract a high-fidelity artifact template from neural recordings. Adjacent periodic-artifact removal; the period is known and the artifact repeats across cycles, unlike unknown-spacing, signed random-polarity pulses in a two-channel TI-ADC. |
+| R52 | [DastinvanRijn2021PARRM](https://doi.org/10.1016/j.crmeth.2021.100010) | Text | [Cell Reports Methods, Method details, period estimation and filtering](https://pmc.ncbi.nlm.nih.gov/articles/PMC8443190/) | PARRM initializes the period from the sampling rate and nominal stimulation frequency, refines it from the recording and averages nearby samples at similar phases to estimate a repeating artifact for subtraction. Our canceller receives no nominal pulse rate and estimates each pulse sign and separate A/B profiles. |

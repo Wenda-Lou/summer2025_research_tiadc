@@ -15,7 +15,10 @@ or polarity sequence, under what conditions can a two-channel output stage learn
 the event spacing, signs and channel-specific pulse profiles, validate them on
 independent events, and cancel the dither without corrupting the main tone?**
 
-[English related-work section](related_work.tex) · [Source register](sources.md) · [BibTeX library](references.bib) · [Novelty analysis](NOVELTY_ANALYSIS.md) · [Novelty analysis PDF](NOVELTY_ANALYSIS.pdf) · [TCAS-II plan](TCAS_II_PLAN.md)
+[English related-work section](related_work.tex) · [Source register](sources.md) · [BibTeX library](references.bib) · [Full novelty analysis](NOVELTY_ANALYSIS.md) · [One-page PDF](NOVELTY_ANALYSIS.pdf) · [TCAS-II plan](TCAS_II_PLAN.md)
+
+Run `python checks/cancellation_briefs.py` from the project root to regenerate
+the one-page novelty and simulation PDFs from the December 2026 results.
 
 ## What the closest work establishes
 
@@ -35,8 +38,8 @@ in the 19 December 2026 follow-up searches.
 | [Cao et al., 2024](https://doi.org/10.1109/ISSCC49657.2024.10454350), [Tao et al., 2024](https://doi.org/10.1109/ISSCC49657.2024.10454299), [Tao et al., 2024 (ISCAS)†](https://doi.org/10.1109/ISCAS58744.2024.10558642), [Zhang et al., 2024†](https://doi.org/10.1109/CICC60959.2024.10528960), [Chung et al., 2026†](https://doi.org/10.1109/TCSI.2026.3744173) | Known PN, ramp, pulse or global dither | Calibration of skew, gain and/or offset; some designs add known-dither removal | Dither injection and known-dither calibration are mature. None learns an unknown pulse schedule and signs from the residual. |
 | [Sun et al., 2023](https://doi.org/10.3390/electronics12245042), [Zhi et al., 2024](https://doi.org/10.1049/ell2.70030), [Zhang et al., 2026](https://doi.org/10.1109/TCSII.2026.3734270), [Yu et al., 2026](https://doi.org/10.1109/TIM.2026.3754135), [Wang et al., 2026](https://doi.org/10.1109/TIM.2026.3652743) | Natural input and channel statistics | Blind all-digital calibration of multiple mismatches | They already handle blind multi-error calibration; they do not inject or remove a dither. They are contrast, not competitors for cancellation. |
 | [García et al., 2012](https://web-archives.iram.fr/TA/backend/signalprocessing/8Ghzspectro.pdf#page=4) | Noise with controlled bandwidth, no sample-by-sample replica | Wideband mean/variance and image-power calibration | Closest unknown-excitation calibration precedent, but changes excitation and does not cancel a shared pulse train. |
-| [Ekanadham et al., 2011†](https://proceedings.neurips.cc/paper_files/paper/2011/hash/e0ec453e28e061cc58ac43f91dc2f3f0-Abstract.html), [Labat and Idier, 2006†](https://doi.org/10.1109/ICASSP.2006.1660729), [Chi, 2016†](https://doi.org/10.1109/JSTSP.2016.2543462) | Unknown waveform and sparse events | Blind sparse deconvolution / spike-train identification | Adjacent methodology. The assumptions differ: our class has a known tone, equal spacing, binary signs, two channels and cross-event validation. |
-| [Dastin-van Rijn et al., 2021†](https://doi.org/10.1016/j.crmeth.2021.100010) | Exact known stimulation period; repeating artifact | PARRM reconstructs and subtracts a high-fidelity artifact template in neural recordings | Adjacent other-field precedent. The period is known and the artifact repeats across cycles; not unknown-spacing ±1 pulses in a TI-ADC. |
+| [Ekanadham et al., 2011†](https://proceedings.neurips.cc/paper_files/paper/2011/hash/e0ec453e28e061cc58ac43f91dc2f3f0-Abstract.html), [Labat and Idier, 2006†](https://doi.org/10.1109/ICASSP.2006.1660729), [Chi, 2016†](https://doi.org/10.1109/JSTSP.2016.2543462) | Unknown waveform and sparse events | Blind sparse deconvolution / spike-train identification | Our signal model includes a dominant tone of unknown frequency, equal spacing, binary signs, two channels and cross-event validation. |
+| [Dastin-van Rijn et al., 2021](https://pmc.ncbi.nlm.nih.gov/articles/PMC8443190/) | Nominal stimulation and sampling rates | PARRM refines the period from recorded data and subtracts an artifact estimated from samples at similar phases | Our canceller learns spacing without a nominal pulse rate, resolves event polarities and estimates separate A/B profiles. |
 | [Chen and Blum, 2018](https://arxiv.org/abs/1805.01533) | Unknown samples vs known pulse shape with unknown complex amplitudes | Passive-radar inference | Distinguishes which pulse information is withheld; not a TI-ADC or dither-cancellation prior. |
 
 ## What is not novel, and the gap that remains
@@ -60,8 +63,8 @@ The following claims are not available:
 The gap is narrower and capability-level. **Given a frozen post-calibration
 snapshot with a dominant tone and a shared train of sparse, equally spaced,
 signed pulses, can the canceller learn the event spacing, per-event signs and
-channel-specific pulse profiles from the residual---with no supplied template,
-event schedule or polarity sequence---validate them on independent events, and
+channel-specific pulse profiles from the residual without a supplied template,
+event schedule or polarity sequence, check profiles across event groups and
 subtract them?** No direct prior for that setting was found in the 52-source
 register. This is a candidate capability claim, not a priority claim.
 
@@ -80,7 +83,7 @@ questions to derive and verify, not established results.
 **Measurement.** Whole-record SNDR/SFDR/ENOB for raw, calibrated-only and
 calibrated-plus-cancelled frames, plus tone amplitude/phase preservation,
 quiet-region error and pass-through rate. A known-sequence cancellation oracle
-on the same frames gives the upper bound.
+on the same frames quantifies the gap to an ideal reference.
 
 **What the calibration front end contributes.** The shared-pulse feedback
 estimator supplies the frozen offset/gain/skew state; it is the enabling stage,
@@ -127,7 +130,7 @@ the current claim.
 | Hypothesis | Paired control | Evidence that would narrow the claim |
 |---|---|---|
 | Sequence-unaware cancellation improves the whole output | Compare raw, calibrated-only and calibrated-plus-cancelled frames with the same tone; include strong and weak dither, and a known-sequence oracle | A gain confined to pulse-region residual, or absent in whole-record SNDR/SFDR/ENOB, limits the claim. Report tone amplitude/phase and quiet-region error. |
-| Sign/profile learning works from data alone | Compare known template/signs oracle, known template with unknown signs, and the full learned pipeline; ablate odd/even cross-validation and the robust tone fit | Failure concentrated at low event SNR, few events, support > period/3 or profile drift identifies the actual operating boundary. |
+| Sign/profile learning works from data alone | Compare known template/signs oracle, known template with unknown signs, and the full learned pipeline; ablate odd/even cross-validation and the robust tone fit | Failure concentrated at low event SNR, few events, core > period/3, support > 3 period/4 or profile drift identifies the actual operating boundary. |
 | The output stage is truly sequence-unaware | Replay identical raw bytes and state with different unused waveform metadata; check that split, event grid, signs, profiles and decisions do not change | Any changed decision point identifies a hidden sequence dependency. Different physical sequences are a separate robustness test. |
 | The validation gate separates reliable from unreliable records | Sweep SNR, event count, spacing error, profile variation, tone separation and overlap; report sign accuracy, false-cancel and pass-through rates | A gate that accepts corrupted records or rejects usable ones gives the false-cancellation/availability trade-off. |
 | Calibration front end and canceller compose | Compare frozen calibration vs neutral calibration, then raw/calibrated/cancelled stages on the same frames | Whole-record improvement must survive the independent HOLD and not be explained by calibration alone. |

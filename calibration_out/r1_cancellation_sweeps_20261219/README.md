@@ -1,9 +1,9 @@
 # R1 output cancellation sweeps
 
-[Two-page results](sweeps.pdf) · [Amplitude and noise](amplitude_noise.png) · [Input frequency](frequency.png)
+[One-page results](sweeps.pdf) · [Amplitude and noise](amplitude_noise.png) · [Input frequency](frequency.png) · [648 MHz comparison](edge_648.png)
 
-At 199.375 MHz, a peak of 120 ADC codes gave 98.8–99.6% cancellation across
-six noise levels in a fresh 500-frame repeat per level. Of 58 test tones at
+At 199.375 MHz and a peak of 120 ADC codes, the algorithm cancelled dither in
+98.8–99.6% of frames across six noise levels (500 fresh frames per level). Of 58 test tones at
 that peak, 51 met the descriptive 95% cancellation target at both σ = 1 and
 σ = 8 codes. At 250 and 575 MHz every frame passed through unchanged. The
 frequency search accounts for much of this dependence.
@@ -71,9 +71,22 @@ tries the lower neighbour first and stops at the first reduction in squared
 error. [The diagnostic](../../checks/cancellation_fit_probe.py) copies the C
 source to an isolated host build, evaluates both directions from the same
 centre and takes the lower error. It uses the same 23,200 inputs as the
-120-code frequency sweep. Cancellations rose from 21,008 to 22,303. The
-2 and 648 MHz edge failures remain. The diagnostic has no effect on firmware,
-calibration, HOLD or any production result above.
+120-code frequency sweep. Cancellations rose from 21,008 to 22,303. This
+change alone left failures at 2 and 648 MHz.
+
+### Upper edge follow-up, 20 December 2026
+
+The [second comparison](candidate/edge_probe.csv) kept the two-direction fit
+and extended the initial 512-point FFT search from bin 254 (644.922 MHz)
+to bin 255 (647.461 MHz). The per-lane Nyquist frequency is 650 MHz. Only
+the 800 paired frames at 646 and 648 MHz were replayed with this change.
+
+At 648 MHz, cancellation rose from 0/400 to 398/400. The two remaining
+frames failed the pulse-spacing check and passed through unchanged at σ = 1.
+The mean gaps to the oracle, including rejections, were −0.35 dB at σ = 1
+and −0.07 dB at σ = 8. At 646 MHz the count stayed at 397/400 and the
+mean scores were unchanged. The 2 MHz case remains open. Both diagnostics
+ran in isolated host builds and left production code and firmware unchanged.
 
 ## Measurement and limits
 
@@ -116,6 +129,7 @@ python checks/cancellation_sweeps.py --grid offset --out "$out/offset" --trials 
 python checks/cancellation_sweeps.py --grid validation --out "$out/validation" --trials 500 --seed 6825000
 python checks/cancellation_sweeps.py --grid candidate --out "$out/candidate" --trials 200 --seed 7825000
 python checks/cancellation_fit_probe.py "$out/candidate"
+python checks/cancellation_fit_probe.py "$out/candidate" --edge
 python checks/plot_cancellation_sweeps.py $out
 ```
 

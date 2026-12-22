@@ -1,4 +1,4 @@
-"""Render the two R1 sweep figures from saved summaries, without rerunning C."""
+"""Render the R1 sweep and edge diagnostic figures from saved summaries."""
 from __future__ import annotations
 
 import argparse
@@ -8,11 +8,15 @@ from pathlib import Path
 import matplotlib
 matplotlib.use("Agg")
 from matplotlib import pyplot as plt
-from matplotlib.backends.backend_pdf import PdfPages
 from matplotlib.colors import LinearSegmentedColormap
 from matplotlib.lines import Line2D
 from matplotlib.patches import Rectangle
 import numpy as np
+
+if __package__:
+    from .cancellation_briefs import save_simulation
+else:
+    from cancellation_briefs import save_simulation
 
 INK, BODY, LIGHT = "#122c40", "#435c6c", "#dbe5eb"
 TEAL, BLUE, RUST = "#00766e", "#315ea4", "#b14b22"
@@ -31,9 +35,9 @@ def read(path):
 
 def page(n, title, subtitle):
     fig = plt.figure(figsize=(13, 8), facecolor="white")
-    fig.text(.061, .935, "TI-ADC   /   R1     •     OUTPUT-STAGE SIMULATION",
+    fig.text(.061, .935, "TI-ADC   /   R1     •     SEQUENCE-UNAWARE DITHER CANCELLATION",
              color=TEAL, size=10, weight="bold")
-    fig.text(.948, .935, f"{n}  /  2", ha="right", color=BODY)
+    fig.text(.948, .935, f"SIMULATION     /     20 DEC 2026        •        {n}  /  3", ha="right", color=BODY, size=9)
     fig.text(.06, .868, title, weight="bold", size=22)
     fig.text(.061, .823, subtitle, color=BODY, size=11)
     return fig
@@ -69,8 +73,8 @@ def amplitude(out):
     rates = np.array([[float(cells[s, a]["success_pct"]) for a in peaks] for s in sigmas])
     hold = read(out / "validation/summary.csv")
     validation = [r for r in hold if r["peak_codes"] == "120"]
-    f = page(1, "A 120-code pulse worked across six noise levels at 199.375 MHz",
-             "Matched channels at 2.6 GS/s interleaved. The 800-code tone, random pulse signs, phase and noise are paired across settings.")
+    f = page(1, "At 120 codes, 98.8–99.6% of frames passed cancellation checks",
+             "At 199.375 MHz, the algorithm learns pulse spacing, signs and both channel profiles from the samples without a supplied sequence or template.")
     f.text(.061, .757, "A    Frames with cancellation per 100 trials", weight="bold", size=12)
     f.text(.944, .757, "Outlined column  ·  120 codes", color=RUST, ha="right")
     ax = f.add_axes([.105, .487, .836, .230])
@@ -99,8 +103,8 @@ def amplitude(out):
     compact_table(f.add_axes([.061,.144,.883,.196]),
                   ["Noise σ", "Cancelled", "Rate", "Before (dB)", "After (dB)",
                    "Oracle (dB)", "After − oracle (dB)"], values, [.1,.14,.1,.15,.15,.15,.21])
-    note(f, "Scores use the full interleaved record. The oracle subtracts the exact injected waveform after quantization.",
-         "Each frame has 1,020 samples per lane, 14-bit rounding and 65 samples between pulses. The score is the fitted tone-to-residual power ratio.")
+    note(f, "Scores are mean full-frame tone-to-residual ratios in dB. The oracle subtracts the exact dither after quantization.",
+         "Matched lanes at 1.3 GS/s each, 2.6 GS/s interleaved. 1,020 samples per lane, 14-bit rounding, 800-code tone, 65 lane samples between pulses.")
     return f
 
 
@@ -157,21 +161,76 @@ def frequency(out):
               if int(r["sigma_codes"]) == 1 and int(r["stock_cancelled"]) < 190]
     compact_table(f.add_axes([.518,.143,.425,.204]),
                   ["Tone (MHz)", "Production", "Both directions"],values,[.32,.32,.36])
-    note(f,"Testing both directions before choosing a frequency step restored most rejected frames at 250 and 575 MHz.",
-         "The diagnostic used an isolated host build. The edge failures at 2 and 648 MHz persist. The plotted rates apply only to the tested frequencies.")
+    note(f,"Testing both search directions enabled cancellation on most frames at 250 and 575 MHz. All 648 MHz frames still failed.",
+         "At each of 56 tested points from 4 to 646 MHz, the two-direction fit reached at least 98% at both noise levels. Page 3 examines the upper edge.")
     return f
+
+
+def edge(out):
+    data = read(out / "candidate/edge_probe.csv")
+    stock = {(r["frequency_mhz"], r["sigma_codes"]): r
+             for r in read(out / "candidate/fit_probe.csv")}
+    data.sort(key=lambda r: (float(r["frequency_mhz"]), float(r["sigma_codes"])))
+    cases = [r for r in data if float(r["frequency_mhz"]) == 648]
+    passed = sum(int(r["edge_cancelled"]) for r in cases)
+    total = sum(int(r["frames"]) for r in cases)
+    fig = page(3, f"At 648 MHz, {passed}/{total} frames passed with bin 255 included",
+               "The initial tone search uses a 512-point FFT on channel A. The production search stops at bin 254, excluding the bin closest to 648 MHz.")
+    fig.text(.061, .757, "A    Initial frequency estimates near the lane Nyquist limit",
+             weight="bold", size=12)
+    fig.text(.944, .757, "FFT spacing   1,300 / 512 = 2.539 MHz", color=BODY, ha="right")
+    ax = fig.add_axes([.064,.525,.88,.188])
+    ax.set_xlim(644.0,650.92)
+    ax.set_ylim(-1,1)
+    ax.axis("off")
+    ax.hlines(0,644.38,650,colors="#aabcc6",lw=1.8)
+    for k, label, col in [(254, "Original upper bin", BLUE),
+                          (255, "Added in edge test", TEAL),
+                          (256, "Lane Nyquist limit", BODY)]:
+        x = k * 1300 / 512
+        ax.vlines(x, -.12, .22, color=col, lw=2)
+        ax.scatter([x],[0],s=65, color=col,zorder=3)
+        ax.text(x,.62,f"Bin {k}  ·  {x:.3f} MHz",color=col,weight="bold",ha="center",size=11)
+        ax.text(x,.34,label,ha="center",size=10,color=BODY)
+    for tone, k in ((646,254),(648,255)):
+        x = k * 1300 / 512
+        ax.vlines(tone, -.32,.1,color=RUST,lw=1.6)
+        ax.annotate("", xy=(x,-.23),xytext=(tone,-.23),
+                    arrowprops=dict(arrowstyle="->",lw=1.3,color=RUST))
+        ax.text(tone,-.55,f"{tone} MHz input",ha="center",weight="bold",color=RUST,size=11)
+        ax.text(tone,-.82,f"{tone-x:.3f} MHz from bin {k}",ha="center",color=BODY,size=9.5)
+    fig.text(.061,.46,"B    Frames with cancellation out of 200",weight="bold",size=12)
+    fig.text(.944,.46,"120-code peak   /   paired inputs in each row",ha="right",color=BODY)
+    values = []
+    for r in data:
+        base = stock[r["frequency_mhz"], r["sigma_codes"]]
+        if (r["frames"], r["probe_cancelled"]) != (base["frames"], base["probe_cancelled"]):
+            raise ValueError("Inconsistent two-direction comparison")
+        values.append([f"{float(r['frequency_mhz']):g}", r["sigma_codes"],
+                       base["stock_cancelled"], r["probe_cancelled"],
+                       f"{r['edge_cancelled']}  ({100*int(r['edge_cancelled'])/int(r['frames']):g}%)",
+                       f"{float(r['edge_after_db']):.2f}", f"{float(r['edge_gap_db']):+.2f}"])
+    compact_table(fig.add_axes([.061,.257,.883,.171]),
+                  ["Tone (MHz)", "Noise σ", "Production", "Both directions",
+                   "Both + bin 255", "Final (dB)", "Gap (dB)"],
+                  values,[.14,.105,.135,.17,.19,.13,.13])
+    fig.text(.061,.208,"Final and gap use all 200 frames with bin 255 enabled. Gap is the final score minus the same-frame oracle score.",color=BODY,size=10)
+    fig.text(.061,.16,"At 648 MHz all 400 frames passed the tone fit. Two failed the pulse-spacing check and passed through unchanged.",color=BODY,size=10)
+    note(fig,"Only 646 and 648 MHz were retested with bin 255 enabled. The 2 MHz limitation remains open.",
+         "Both changes were tested in isolated host builds. These are discrete simulation points. Continuous bandwidth and board SNDR, SFDR and ENOB remain unverified.")
+    return fig
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("out", type=Path)
     out = parser.parse_args().out
-    with PdfPages(out / "sweeps.pdf", metadata={"Title":"TI-ADC output cancellation • R1 simulation"}) as pdf:
-        for name, plot in (("amplitude_noise", amplitude), ("frequency", frequency)):
-            fig = plot(out)
-            fig.savefig(out / f"{name}.png", dpi=160)
-            pdf.savefig(fig)
-            plt.close(fig)
+    for name, plot in (("amplitude_noise", amplitude), ("frequency", frequency),
+                       ("edge_648", edge)):
+        fig = plot(out)
+        fig.savefig(out / f"{name}.png", dpi=160)
+        plt.close(fig)
+    save_simulation(out)
 
 
 if __name__ == "__main__":

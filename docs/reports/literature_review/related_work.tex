@@ -143,14 +143,14 @@ deconvolution and point out time-shift and scale ambiguities that affect
 identifiability~\cite{Labat2006Sparse}. Chi formulates guaranteed blind
 sparse-spike deconvolution with a low-dimensional point-spread-function
 model~\cite{Chi2016Blind}. Outside ADC calibration, the period-based artifact
-reconstruction and removal method (PARRM) uses the exact period of stimulation
-to construct and subtract a high-fidelity artifact template from neural
-recordings~\cite{DastinvanRijn2021PARRM}. These methods show that template and
-event learning is not new in general. PARRM relies on a known exact period and
-a repeating artifact; the present problem has unknown event spacing, random
-binary event signs, a dominant tone, two channels and channel-specific pulse
-profiles. The adjacent methods also do not provide the cross-event validation
-needed to decide whether a learned profile should be subtracted or rejected.
+reconstruction and removal method (PARRM) initializes the period from the
+sampling rate and nominal stimulation frequency, then refines it from the
+recording. It estimates a repeating artifact by averaging nearby samples
+at similar stimulation phases and subtracts that estimate~\cite{DastinvanRijn2021PARRM}.
+For signed pulses, opposite polarities can cancel in a phase average.
+Our TI-ADC canceller infers event spacing without a nominal pulse rate,
+estimates each sign and learns separate channel profiles in the presence
+of a dominant tone. Each event group tests the other group's profiles.
 
 \subsection{Research gap and contributions}
 
@@ -161,7 +161,7 @@ address the following capability. A frozen post-calibration snapshot contains
 a dominant tone and a shared train of sparse, equally spaced signed pulses.
 The canceller receives no pulse template, event schedule or polarity sequence.
 It must learn the event grid, per-event signs and channel-specific profiles
-from the residual, validate each learned profile on independent events, and
+from the residual, check each profile on the opposite event group, and
 either subtract the signed profiles or pass the record through with an
 explicit non-cancelled status.
 
